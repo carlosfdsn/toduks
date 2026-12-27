@@ -3,6 +3,7 @@ import { Sun, Moon, Plus, Check, Trash2, Coins, Volume2, VolumeX, LogOut } from 
 import { motion, AnimatePresence, MotionConfig, animate, useReducedMotion } from 'framer-motion';
 import confetti from 'canvas-confetti';
 import { supabase } from './supabase.js';
+import { useInitialData, useCloudSave } from './cloud.js';
 import { Streak, RepeatPicker, repeatLabel, dayKey, isDone, isDue } from './Streak.jsx';
 
 const CATS={
@@ -62,14 +63,6 @@ function play(name){
   }catch(e){}
 }
 
-const EMPTY={balance:0,log:{},tasks:[],rewards:[]};
-function load(key){
-  try{
-    const d=JSON.parse(localStorage.getItem(key));
-    if(d&&Array.isArray(d.tasks)&&Array.isArray(d.rewards)&&Number.isFinite(d.balance))return d;
-  }catch(e){}
-  return EMPTY;
-}
 function initialDark(){
   try{const t=localStorage.getItem('toduks:theme');if(t)return t==='dark';}catch(e){}
   return matchMedia('(prefers-color-scheme: dark)').matches;
@@ -121,9 +114,17 @@ function Chips({selected,onToggle}){
   </div>;
 }
 
-export default function App({userId,onLogout}){
-  const key='toduks:v2:'+userId; // v2: todos começam do zero
-  const [data,setData]=useState(()=>load(key));
+export default function Loader({userId,onLogout}){
+  const key='toduks:v2:'+userId;
+  const initial=useInitialData(key,userId);
+  if(initial.error)return <div className="p-6 space-y-3"><p>Não foi possível carregar seus dados.</p><button onClick={initial.retry} className={primary+' px-4 py-2'}>Tentar novamente</button> <button onClick={onLogout} className="underline text-sm">Sair</button></div>;
+  if(!initial.data)return <p className="p-6 text-mute">Carregando...</p>;
+  return <App userId={userId} onLogout={onLogout} storageKey={key} initial={initial}/>;
+}
+
+function App({userId,onLogout,storageKey,initial}){
+  const [data,setData]=useState(initial.data);
+  const unsaved=useCloudSave(storageKey,userId,data,initial);
   const [dark,setDark]=useState(initialDark);
   const [title,setTitle]=useState('');
   const [filter,setFilter]=useState('Todas');
@@ -138,7 +139,6 @@ export default function App({userId,onLogout}){
   const [mute,setMute]=useState(()=>{try{return localStorage.getItem('toduks:mute')==='1'}catch(e){return false}});
   const toggleMute=()=>{try{localStorage.setItem('toduks:mute',mute?'0':'1')}catch(e){}setMute(!mute);if(mute)play('toggle')};
 
-  useEffect(()=>{try{localStorage.setItem(key,JSON.stringify(data))}catch(e){}},[data,key]);
   useEffect(()=>{document.documentElement.classList.toggle('dark',dark)},[dark]);
   const toggleTheme=()=>{play('toggle');setDark(!dark);try{localStorage.setItem('toduks:theme',dark?'light':'dark')}catch(e){}};
 
@@ -179,7 +179,7 @@ export default function App({userId,onLogout}){
 
   // Envia ao servidor a lista completa: apagar ou concluir remove o lembrete
   const reminders=JSON.stringify(tasks.filter(t=>t.remind&&(t.repeat?.length||!t.done))
-    .map(t=>({id:t.id,title:t.title.slice(0,300),desc:t.desc??'',date:t.remind})));
+    .map(t=>({id:t.id,title:t.title.slice(0,300),desc:t.desc??'',date:t.remind,repeat:t.repeat??[]})));
   const [offline,setOffline]=useState(false);
   useEffect(()=>{
     const ctrl=new AbortController();
@@ -239,6 +239,8 @@ export default function App({userId,onLogout}){
       </div>
     </header>
 
+    {unsaved&&<p role="alert" className="mt-3 text-sm text-amb">Sem sincronizar com a nuvem. Os dados estão salvos neste navegador.</p>}
+
     <div className="mt-6"><Streak log={log} today={today}/></div>
 
     <nav className={box+' grid grid-cols-2 gap-1 p-1 mt-6'}>
@@ -275,7 +277,7 @@ export default function App({userId,onLogout}){
               <p className={'break-words '+(t.done?'line-through text-mute':'')}>{t.title}</p>
               <button onClick={()=>setEditing(editing===t.id?null:t.id)} aria-expanded={editing===t.id} aria-label={'Ajustar categorias de '+t.title} className="text-xs text-mute underline decoration-dotted underline-offset-4 hover:text-fg">{t.cats.map(k=>CATS[k].label).join(', ')}{t.repeat?.length>0&&' | '+repeatLabel(t.repeat)}{' | Detalhes'}</button>
               {t.desc&&<p className="text-sm text-mute whitespace-pre-wrap break-words mt-1">{t.desc}</p>}
-              {t.remind&&<p className="text-xs text-amb mt-1">Lembrete em {t.remind.split('-').reverse().join('/')}{offline&&' (servidor de e-mail desligado)'}</p>}
+              {t.remind&&<p className="text-xs text-amb mt-1">Lembrete {t.repeat?.length?'a partir de':'em'} {t.remind.split('-').reverse().join('/')}{offline&&' (servidor de e-mail desligado)'}</p>}
               {editing===t.id&&<motion.div initial={{opacity:0,height:0}} animate={{opacity:1,height:'auto'}} className="overflow-hidden"><div className="pt-2 space-y-2">
                 <textarea value={t.desc??''} onChange={e=>patchTask(t.id,{desc:e.target.value})} maxLength={2000} rows={3} placeholder="Descrição" aria-label="Descrição" className="w-full bg-bg border border-line rounded-lg p-2 text-sm"/>
                 <label className="flex flex-wrap items-center gap-2 text-xs text-mute">Lembrar por e-mail em

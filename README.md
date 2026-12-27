@@ -14,7 +14,10 @@ Animações: framer-motion e canvas-confetti.
 - `SEED`: dados de exemplo
 - `fetchPrice`: integração futura com a API Python (o botão de adicionar ainda exige preço)
 
-Dados no localStorage (`toduks:v1`). Apague a chave para voltar aos exemplos.
+Dados no Supabase, com cópia no localStorage.
+
+## Dados na nuvem
+No painel do Supabase, abra o SQL Editor e rode `supabase.sql` uma vez.
 
 ## Lembretes por e-mail
     cd server
