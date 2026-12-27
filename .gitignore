@@ -1,0 +1,9 @@
+node_modules
+dist
+server/.env
+server/.venv
+server/reminders.json
+server/__pycache__
+.env*.local
+
+*.patch
