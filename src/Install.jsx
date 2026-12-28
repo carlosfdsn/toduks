@@ -21,6 +21,7 @@ window.addEventListener('appinstalled', () => {
 
 const isInstalled = () => Capacitor.isNativePlatform() || installedByEvent || window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 const isDesktop = () => !/Android|iPad|iPhone|iPod/.test(navigator.userAgent) && !(navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const desktopInstallDeadline = Date.now() + 15000;
 
 function instructions() {
   const ios = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -32,7 +33,7 @@ function instructions() {
 export default function Install({ className = '' }) {
   const [installed, setInstalled] = useState(isInstalled);
   const [help, setHelp] = useState(false);
-  const [visible, setVisible] = useState(true);
+  const [visible, setVisible] = useState(() => !isDesktop() || Date.now() < desktopInstallDeadline);
 
   useEffect(() => {
     const media = window.matchMedia('(display-mode: standalone)');
@@ -47,7 +48,7 @@ export default function Install({ className = '' }) {
 
   useEffect(() => {
     if (!isDesktop()) return;
-    const timer = window.setTimeout(() => setVisible(false), 15000);
+    const timer = window.setTimeout(() => setVisible(false), Math.max(0, desktopInstallDeadline - Date.now()));
     return () => window.clearTimeout(timer);
   }, []);
 

@@ -1,5 +1,6 @@
 import { t as tr, setLanguage, language } from './i18n.js';
 import { useState, useEffect, useRef } from 'react';
+import { flushSync } from 'react-dom';
 import { Tag, Repeat, Sun, Moon, Plus, Check, ArrowUp, ArrowDown, Settings as Gear } from 'lucide-react';
 import { motion, AnimatePresence, MotionConfig, animate, useReducedMotion } from 'framer-motion';
 import confetti from 'canvas-confetti';
@@ -101,7 +102,28 @@ function App({userId,onLogout,storageKey,initial}){
   const [data,setData]=useState(initial.data);
   const unsaved=useCloudSave(storageKey,userId,data,initial);
   const [prefs,setPrefs]=useState(loadPrefs);
-  const setPref=(k,v)=>{if(k==='language')setLanguage(v);setPrefs(p=>({...p,[k]:v}))};
+  const setPref=(k,v,event)=>{
+    if(k==='language')setLanguage(v);
+    if(k!=='theme'||v===prefs.theme){setPrefs(p=>({...p,[k]:v}));return;}
+    const apply=()=>{
+      flushSync(()=>setPrefs(p=>({...p,theme:v})));
+      applyAppearance({...prefs,theme:v});
+    };
+    if(!prefs.motion||matchMedia('(prefers-reduced-motion: reduce)').matches||!document.startViewTransition||isDark(v)===isDark(prefs.theme)){
+      apply();
+      return;
+    }
+    const rect=(event?.currentTarget??document.activeElement)?.getBoundingClientRect?.();
+    const x=event?.clientX||((rect?.left??0)+(rect?.width??innerWidth)/2);
+    const y=event?.clientY||((rect?.top??0)+(rect?.height??innerHeight)/2);
+    const radius=Math.hypot(Math.max(x,innerWidth-x),Math.max(y,innerHeight-y));
+    try{
+      document.startViewTransition(apply).ready.then(()=>document.documentElement.animate(
+        {clipPath:[`circle(0 at ${x}px ${y}px)`,`circle(${radius}px at ${x}px ${y}px)`]},
+        {duration:600,easing:'ease-in-out',pseudoElement:'::view-transition-new(root)'}
+      )).catch(()=>{});
+    }catch{apply()}
+  };
   const dark=isDark(prefs.theme);
   useEffect(()=>{
     savePrefs(prefs);
@@ -122,7 +144,7 @@ function App({userId,onLogout,storageKey,initial}){
   // vira o dia mesmo com o app aberto
   useEffect(()=>{const i=setInterval(()=>setToday(dayKey()),30000);return ()=>clearInterval(i)},[]);
   const [view,setView]=useState('tarefas');
-  const toggleTheme=()=>{play('toggle');setPref('theme',dark?'light':'dark')};
+  const toggleTheme=e=>{play('toggle');setPref('theme',dark?'light':'dark',e)};
 
   const [picked,setPicked]=useState(null);
   const [priority,setPriority]=useState(prefs.priority);

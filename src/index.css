@@ -15,3 +15,5 @@ body{background:var(--bg);color:var(--fg);min-height:100vh;min-height:100dvh}
 :root.dark[data-accent="purple"]{--amb:#A78BFA}
 :root.dark[data-accent="pink"]{--amb:#F472B6}
 :root[data-large]{font-size:112.5%}
+
+::view-transition-old(root),::view-transition-new(root){animation:none;mix-blend-mode:normal}

@@ -16,7 +16,7 @@ function Appearance({ prefs, setPref }) {
       <Panel title={tr("Tema")}>
         <div className="grid grid-cols-3 gap-2" role="radiogroup" aria-label={tr("Tema")}>
           {THEMES.map(([id, label, Icon]) => (
-            <button type="button" role="radio" aria-checked={prefs.theme === id} key={id} onClick={() => setPref('theme', id)} className={option(prefs.theme === id)}><Icon size={20} />{tr(label)}</button>
+            <button type="button" role="radio" aria-checked={prefs.theme === id} key={id} onClick={(e) => setPref('theme', id, e)} className={option(prefs.theme === id)}><Icon size={20} />{tr(label)}</button>
           ))}
         </div>
       </Panel>
