@@ -5,6 +5,14 @@ on:
   push:
     branches: [main]
     paths:
+      - 'src/**'
+      - 'public/**'
+      - 'index.html'
+      - 'package.json'
+      - 'package-lock.json'
+      - 'vite.config.js'
+      - 'postcss.config.js'
+      - 'tailwind.config.js'
       - 'android/**'
       - 'capacitor.config.json'
       - '.github/workflows/android-apk.yml'
@@ -21,11 +29,13 @@ jobs:
           node-version: '24'
           cache: npm
       - run: npm ci
-      - name: Sync packaged web assets
-        run: |
-          mkdir -p dist
-          cp -a android/app/src/main/assets/public/. dist/
-          npx cap sync android
+      - name: Build current web app
+        env:
+          VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL || 'https://vwyxmswaeiovrfwekkhn.supabase.co' }}
+          VITE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.VITE_SUPABASE_PUBLISHABLE_KEY || 'sb_publishable_sVWJEkUjuxDPveLqZSbkkA_h8FE-sC4' }}
+        run: npm run build
+      - name: Sync current web assets to Android
+        run: npx cap sync android
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -53,5 +63,5 @@ jobs:
             toduks-android.apk \
             --target "$GITHUB_SHA" \
             --title "Toduks for Android" \
-            --notes "Installable Android APK. Open the file on your phone to install Toduks." \
+            --notes "Current Android APK with the latest task, shop, category, and install prompt updates." \
             --latest
