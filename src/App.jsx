@@ -242,7 +242,7 @@ function App({userId,onLogout,storageKey,initial}){
           <AnimatePresence initial={false}>
           {shown.map(t=><Task key={t.id} t={t} cats={cats} today={today} offline={offline}
             value={t.done?t.earned??worth(t.cats,cats):boost(worth(t.cats,cats),bonus)}
-            open={editing===t.id} onOpen={()=>setEditing(editing===t.id?null:t.id)}
+            open={editing===t.id} onOpen={()=>setEditing(t.id)} onClose={()=>setEditing(null)}
             onToggle={e=>toggle(t.id,e)} onRemove={()=>remove('tasks',t.id)}
             onPatch={p=>patchTask(t.id,p)} onCats={k=>changeCat(t.id,k)} onRepeat={v=>changeRepeat(t.id,v)}/>)}
           </AnimatePresence>
