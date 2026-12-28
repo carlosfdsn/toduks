@@ -1,12 +1,72 @@
 import { useState } from 'react';
-import { dayKey, normalize, removeCat, uid, DEFAULT_CATS } from './data.js';
-import { box, field, primary, Del } from './ui.jsx';
+import { User, Palette, SlidersHorizontal, Tag, Database, Info, Sun, Moon, Monitor, Check } from 'lucide-react';
+import { dayKey, normalize, removeCat, uid, DEFAULT_CATS, EMPTY, PRIORITIES } from './data.js';
+import { ACCENTS, DEFAULTS } from './prefs.js';
+import { box, textField, primary, secondary, danger, Del, Panel, Toggle } from './ui.jsx';
+import Profile from './Profile.jsx';
 
-export default function Settings({ data, setData }) {
+const SECTIONS = [['perfil', 'Perfil', User], ['aparencia', 'Aparência', Palette], ['preferencias', 'Preferências', SlidersHorizontal], ['categorias', 'Categorias', Tag], ['dados', 'Dados', Database], ['sobre', 'Sobre', Info]];
+const THEMES = [['light', 'Claro', Sun], ['dark', 'Escuro', Moon], ['system', 'Sistema', Monitor]];
+const option = (on) => 'rounded-xl border p-3 flex flex-col items-center gap-1.5 text-sm ' + (on ? 'border-amb font-semibold' : 'border-line text-mute hover:text-fg');
+
+function Appearance({ prefs, setPref }) {
+  return (
+    <>
+      <Panel title="Tema">
+        <div className="grid grid-cols-3 gap-2" role="radiogroup" aria-label="Tema">
+          {THEMES.map(([id, label, Icon]) => (
+            <button type="button" role="radio" aria-checked={prefs.theme === id} key={id} onClick={() => setPref('theme', id)} className={option(prefs.theme === id)}><Icon size={20} />{label}</button>
+          ))}
+        </div>
+      </Panel>
+      <Panel title="Cor de destaque">
+        <div className="flex flex-wrap gap-3" role="radiogroup" aria-label="Cor de destaque">
+          {Object.entries(ACCENTS).map(([id, [label, color]]) => (
+            <button type="button" role="radio" aria-checked={prefs.accent === id} aria-label={label} title={label} key={id} onClick={() => setPref('accent', id)}
+              className={'w-10 h-10 rounded-full grid place-items-center text-[#111113] ' + (prefs.accent === id ? 'ring-2 ring-offset-2 ring-fg ring-offset-[var(--card)]' : '')} style={{ background: color }}>
+              {prefs.accent === id && <Check size={18} />}
+            </button>
+          ))}
+        </div>
+      </Panel>
+      <Panel title="Leitura e movimento">
+        <Toggle label="Texto maior" checked={prefs.large} onChange={(v) => setPref('large', v)} />
+        <Toggle label="Animações" checked={prefs.motion} onChange={(v) => setPref('motion', v)} />
+        <Toggle label="Confete" description="Ao concluir tarefas e resgatar recompensas" checked={prefs.confetti} onChange={(v) => setPref('confetti', v)} />
+      </Panel>
+    </>
+  );
+}
+
+function Preferences({ prefs, setPref }) {
+  return (
+    <>
+      <Panel title="Som">
+        <Toggle label="Efeitos sonoros" checked={prefs.sound} onChange={(v) => setPref('sound', v)} />
+        <label className={'flex items-center gap-3 text-sm ' + (prefs.sound ? '' : 'opacity-40')}>Volume
+          <input type="range" min={0} max={100} step={5} value={prefs.volume} disabled={!prefs.sound} onChange={(e) => setPref('volume', Number(e.target.value))} className="flex-1 accent-amb" />
+          <span className="font-mono w-10 text-right">{prefs.volume}%</span>
+        </label>
+      </Panel>
+      <Panel title="Tarefas">
+        <label className="block text-sm">Prioridade padrão
+          <select value={prefs.priority} onChange={(e) => setPref('priority', Number(e.target.value))} className={textField + ' mt-1'}>
+            {PRIORITIES.map((p, i) => <option key={p} value={i}>{p}</option>)}
+          </select>
+        </label>
+        <Toggle label="Confirmar antes de remover" description="Tarefas e recompensas" checked={prefs.confirmDelete} onChange={(v) => setPref('confirmDelete', v)} />
+        <Toggle label="Mostrar mapa de sequência" checked={prefs.streak} onChange={(v) => setPref('streak', v)} />
+      </Panel>
+      <button type="button" onClick={() => Object.entries(DEFAULTS).forEach(([k, v]) => setPref(k, v))} className={secondary}>Restaurar preferências padrão</button>
+      <p className="text-xs text-mute">Aparência e preferências valem só neste aparelho.</p>
+    </>
+  );
+}
+
+function Categories({ data, setData }) {
   const [label, setLabel] = useState('');
   const [duks, setDuks] = useState('');
   const [words, setWords] = useState('');
-  const [msg, setMsg] = useState('');
   const value = Number(duks);
   const ok = label.trim() && Number.isInteger(value) && value >= 1 && value <= 1000;
 
@@ -18,6 +78,34 @@ export default function Settings({ data, setData }) {
     setDuks('');
     setWords('');
   };
+  return (
+    <>
+      <ul className="space-y-2">
+        {Object.entries({ ...DEFAULT_CATS, ...data.cats }).map(([k, c]) => (
+          <li key={k} className={box + ' flex items-center gap-3 px-4 py-2'}>
+            <span className="flex-1 min-w-0 break-words">{c.label}</span>
+            <span className="font-mono text-sm text-amb">+{c.duks}</span>
+            {data.cats[k] ? <Del name={c.label} onClick={() => setData((d) => removeCat(d, k))} /> : <span className="text-xs text-mute">padrão</span>}
+          </li>
+        ))}
+      </ul>
+      <Panel title="Nova categoria">
+        <form onSubmit={add} className="space-y-2">
+          <div className="grid grid-cols-[1fr_6rem] gap-2">
+            <input value={label} onChange={(e) => setLabel(e.target.value)} maxLength={30} placeholder="Nome" aria-label="Nome da categoria" className={textField} />
+            <input type="number" min={1} max={1000} value={duks} onChange={(e) => setDuks(e.target.value)} placeholder="Duks" aria-label="Valor em duks" className={textField} />
+          </div>
+          <input value={words} onChange={(e) => setWords(e.target.value)} maxLength={300} placeholder="Palavras-chave separadas por espaço" aria-label="Palavras-chave" className={textField} />
+          <button disabled={!ok} className={primary + ' px-4 py-2 text-sm'}>Criar categoria</button>
+        </form>
+      </Panel>
+    </>
+  );
+}
+
+function DataSection({ data, setData }) {
+  const [msg, setMsg] = useState('');
+
   const exportData = () => {
     const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
     const a = document.createElement('a');
@@ -38,34 +126,56 @@ export default function Settings({ data, setData }) {
     setMsg('Dados importados.');
   };
 
+  const reset = () => {
+    if (!confirm('Apagar tarefas, recompensas, saldo, sequência e histórico? As categorias ficam.')) return;
+    setData((d) => ({ ...EMPTY, cats: d.cats }));
+    setMsg('Progresso zerado.');
+  };
+
+  return (
+    <>
+      <Panel title="Backup" description="O arquivo leva tarefas, recompensas, saldo, categorias e histórico.">
+        <div className="flex flex-wrap items-center gap-2">
+          <button type="button" onClick={exportData} className={primary + ' px-4 py-2 text-sm'}>Exportar JSON</button>
+          <label className={secondary + ' cursor-pointer focus-within:!border-amb'}>Importar JSON
+            <input type="file" accept="application/json,.json" onChange={importData} className="sr-only" />
+          </label>
+        </div>
+      </Panel>
+      <Panel title="Zerar progresso" description="Não dá para desfazer. Exporte um backup antes.">
+        <button type="button" onClick={reset} className={danger}>Zerar tudo</button>
+      </Panel>
+      {msg && <p role="status" className="text-sm text-amb">{msg}</p>}
+    </>
+  );
+}
+
+export default function Settings({ data, setData, prefs, setPref, account }) {
+  const [section, setSection] = useState('perfil');
   return (
     <section className="space-y-4 min-w-0">
-      <h2 className="font-display text-xl font-bold">Categorias</h2>
-      <ul className="space-y-2">
-        {Object.entries({ ...DEFAULT_CATS, ...data.cats }).map(([k, c]) => (
-          <li key={k} className={box + ' flex items-center gap-3 px-4 py-2'}>
-            <span className="flex-1 break-words">{c.label}</span>
-            <span className="font-mono text-sm text-amb">+{c.duks}</span>
-            {data.cats[k] ? <Del name={c.label} onClick={() => setData((d) => removeCat(d, k))} /> : <span className="text-xs text-mute">padrão</span>}
-          </li>
-        ))}
-      </ul>
-      <form onSubmit={add} className={box + ' p-4 space-y-2'}>
-        <div className="flex gap-2">
-          <input value={label} onChange={(e) => setLabel(e.target.value)} maxLength={30} placeholder="Nome" aria-label="Nome da categoria" className={field + ' flex-1 min-w-0'} />
-          <input type="number" min={1} max={1000} value={duks} onChange={(e) => setDuks(e.target.value)} placeholder="Duks" aria-label="Valor em duks" className={field + ' w-24'} />
+      <h2 className="font-display text-xl font-bold">Configurações</h2>
+      <div className="grid gap-4 sm:grid-cols-[11rem_minmax(0,1fr)] sm:items-start">
+        <nav aria-label="Seções das configurações" className="grid grid-cols-3 gap-1 sm:grid-cols-1 sm:sticky sm:top-4">
+          {SECTIONS.map(([id, label, Icon]) => (
+            <button type="button" key={id} onClick={() => setSection(id)} aria-current={section === id ? 'page' : undefined}
+              className={'flex flex-col sm:flex-row items-center gap-1 sm:gap-2 rounded-lg px-2 sm:px-3 py-2 text-xs sm:text-sm ' + (section === id ? 'bg-line font-semibold' : 'text-mute hover:text-fg')}>
+              <Icon size={16} />{label}
+            </button>
+          ))}
+        </nav>
+        <div className="space-y-4 min-w-0">
+          {section === 'perfil' && <Profile {...account} />}
+          {section === 'aparencia' && <Appearance prefs={prefs} setPref={setPref} />}
+          {section === 'preferencias' && <Preferences prefs={prefs} setPref={setPref} />}
+          {section === 'categorias' && <Categories data={data} setData={setData} />}
+          {section === 'dados' && <DataSection data={data} setData={setData} />}
+          {section === 'sobre' && <Panel title="Toduks" description="To-Do gamificado: concluir tarefas rende duks, que viram recompensas.">
+            <p className="text-sm">R$ 1,00 = 1.000 duks. A partir do 7º dia seguido, cada tarefa vale 10% a mais.</p>
+            <a href="https://github.com/carlosfdsn/toduks" target="_blank" rel="noreferrer" className="text-sm text-amb underline underline-offset-4">Código no GitHub</a>
+          </Panel>}
         </div>
-        <input value={words} onChange={(e) => setWords(e.target.value)} maxLength={300} placeholder="Palavras-chave separadas por espaço" aria-label="Palavras-chave" className={field + ' w-full'} />
-        <button disabled={!ok} className={primary + ' px-4 py-1.5 text-sm'}>Criar categoria</button>
-      </form>
-      <h2 className="font-display text-xl font-bold pt-2">Backup</h2>
-      <div className="flex flex-wrap items-center gap-3">
-        <button type="button" onClick={exportData} className={primary + ' px-4 py-1.5 text-sm'}>Exportar JSON</button>
-        <label className={box + ' px-4 py-1.5 text-sm cursor-pointer focus-within:!border-amb'}>Importar JSON
-          <input type="file" accept="application/json,.json" onChange={importData} className="sr-only" />
-        </label>
       </div>
-      {msg && <p role="status" className="text-sm text-amb">{msg}</p>}
     </section>
   );
 }

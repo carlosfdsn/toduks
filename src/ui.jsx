@@ -79,3 +79,33 @@ export function Planning({ priority, deadline, remind, showDeadline, onPriority,
     </div>
   );
 }
+
+export const textField = 'w-full h-11 bg-bg border border-line rounded-xl px-3 text-sm text-fg focus:border-amb';
+export const secondary = 'rounded-lg border border-line px-4 py-2 text-sm hover:border-amb disabled:opacity-40';
+export const danger = 'rounded-lg border border-red-500 text-red-500 px-4 py-2 text-sm font-medium hover:bg-red-500 hover:text-white disabled:opacity-40 disabled:pointer-events-none';
+
+export function Panel({ title, description, children }) {
+  return (
+    <div className={box + ' p-4 space-y-3'}>
+      <div>
+        <h3 className="font-display font-bold">{title}</h3>
+        {description && <p className="text-sm text-mute">{description}</p>}
+      </div>
+      {children}
+    </div>
+  );
+}
+
+export function Toggle({ label, description, checked, onChange }) {
+  return (
+    <button type="button" role="switch" aria-checked={checked} aria-label={label} onClick={() => onChange(!checked)} className="w-full flex items-center gap-3 text-left py-1">
+      <span className="flex-1">
+        <span className="block text-sm font-medium">{label}</span>
+        {description && <span className="block text-xs text-mute">{description}</span>}
+      </span>
+      <span className={'w-11 h-6 shrink-0 rounded-full p-0.5 transition-colors ' + (checked ? 'bg-amb' : 'bg-line')}>
+        <span className={'block w-5 h-5 rounded-full bg-white shadow transition-transform ' + (checked ? 'translate-x-5' : '')} />
+      </span>
+    </button>
+  );
+}

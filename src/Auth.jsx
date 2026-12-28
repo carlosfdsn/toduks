@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { supabase } from './supabase.js';
 import App from './App.jsx';
+import { loadPrefs, applyAppearance } from './prefs.js';
 
 const ERRORS = {
   invalid_credentials: 'E-mail ou senha incorretos.',
@@ -11,11 +12,7 @@ const ERRORS = {
 };
 
 function useStoredTheme() {
-  useEffect(() => {
-    let theme;
-    try { theme = localStorage.getItem('toduks:theme'); } catch {}
-    document.documentElement.classList.toggle('dark', theme ? theme === 'dark' : matchMedia('(prefers-color-scheme: dark)').matches);
-  }, []);
+  useEffect(() => applyAppearance(loadPrefs()), []);
 }
 
 const field = 'w-full bg-bg border border-line rounded-lg px-3 py-2.5';

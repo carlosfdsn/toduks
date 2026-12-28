@@ -2,50 +2,110 @@
 
 [English](README.md) | **Português**
 
-To-Do gamificado: concluir tarefas rende duks, que viram recompensas (R$ 1,00 = 1.000 duks).
+To-Do gamificado: concluir tarefas rende duks, que viram recompensas escolhidas por você (R$ 1,00 = 1.000 duks).
 
 ## Funcionalidades
-- Tarefas com categorias, recorrência e sequência de dias
-- Loja de recompensas
-- Vencimento, prioridade e subtarefas
-- Categorias personalizadas
-- Histórico de duks e bônus de +10% após 7 dias seguidos
+
+**Tarefas**
+- Vencimento, prioridade, descrição e subtarefas
+- Repetição por dia da semana e lembretes por e-mail
+- Janela da tarefa com modos de leitura e edição
+- Categoria detectada por palavras-chave, além de categorias personalizadas
+
+**Gamificação**
+- Loja de recompensas e histórico de duks
+- Mapa de sequência e bônus de +10% a partir do 7º dia seguido
+
+**Conta e configurações**
+- Cadastro, login e recuperação de senha
+- Nome, troca de e-mail e senha, sair dos outros aparelhos e excluir a conta
+- Tema claro, escuro ou do sistema, cor de destaque, texto maior, sons e animações
+
+**Dados**
+- Sincronização na nuvem, com cópia no navegador
 - PWA instalável que abre offline
 - Exportar e importar em JSON
-- Login e recuperação de senha com Supabase
-- Sincronização na nuvem, com cópia no navegador
-- Lembretes por e-mail com FastAPI
-- Tema claro e escuro, sons e animações
 
-## Configuração (Supabase)
-1. Copie `.env.example` para `.env.local` e preencha a URL e a chave publishable (botão Connect do projeto).
-2. Copie `server/.env.example` para `server/.env` e preencha os dados de SMTP e do Supabase.
-3. No SQL Editor, rode `supabase.sql` uma vez.
-4. Em Authentication > URL Configuration, use `http://localhost:5173` como Site URL.
+## Tecnologias
+React 18, Vite, Tailwind CSS, Framer Motion, Supabase (autenticação e banco) e FastAPI (lembretes).
 
-## Rodar com Docker
-    docker compose --env-file .env.local up --build -d
+## Configuração
 
-Abra http://localhost:5173. Para parar: `docker compose --env-file .env.local down`.
+### 1. Supabase
+Crie um projeto em [supabase.com](https://supabase.com) e depois:
 
-O fuso padrão é `America/Sao_Paulo`. Para mudar, adicione `TZ=Seu/Fuso` no `.env.local`.
+1. No SQL Editor, rode `supabase.sql` (tabela de dados e regras de acesso).
+2. Rode `supabase-account.sql` (exclusão de conta).
+3. Em Authentication > URL Configuration, use `http://localhost:5173` como Site URL.
+4. Opcional: em Authentication > Sign In / Providers > Email, desligue **Confirm email** para testar localmente. Mantenha ligado se publicar o app.
 
-## Rodar sem Docker
+### 2. Variáveis de ambiente
+
+    cp .env.example .env.local
+    cp server/.env.example server/.env
+
+| Arquivo | Variável | Valor |
+|---|---|---|
+| `.env.local` | `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY` | Botão Connect do projeto |
+| `server/.env` | `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY` | Os mesmos valores, sem `VITE_` |
+| `server/.env` | `SMTP_USER`, `SMTP_PASSWORD` | E-mail remetente e a senha de app |
+| `server/.env` | `SEND_HOUR` | Hora a partir da qual os lembretes saem (padrão 8) |
+
+## Como rodar
+
+### Sem Docker
 Requer Node 20+, Python 3.11+ e [uv](https://docs.astral.sh/uv/).
 
     npm install
     npm run dev
 
-Em outro terminal:
+O app abre em http://localhost:5173. Para os lembretes por e-mail, em outro terminal:
 
     cd server
     uv run --env-file .env uvicorn main:app
 
+### Com Docker
+
+    docker compose --env-file .env.local up --build -d
+
+Para parar: `docker compose --env-file .env.local down`. O fuso padrão é `America/Sao_Paulo`; para mudar, adicione `TZ=Seu/Fuso` no `.env.local`.
+
+### Testar o PWA
+
+    npm run build
+    npm run preview
+
+Abra http://localhost:4173. Para instalar no celular, o app precisa estar publicado com HTTPS.
+
 ## Lembretes por e-mail
-O lembrete vai para o e-mail da conta logada. `SMTP_USER` é só o remetente. Os e-mails só saem com o servidor ligado.
+O lembrete vai para o e-mail da conta logada; `SMTP_USER` é só o remetente. Os e-mails só saem com o servidor ligado, e os lembretes únicos atrasados são enviados quando ele voltar.
 
-## Onde mexer
-Em `src/App.jsx`:
-- `fetchPrice`: espaço reservado para uma futura API de preços
+## Estrutura do projeto
 
-As categorias padrão ficam em `DEFAULT_CATS` (`src/data.js`).
+    src/
+      App.jsx        tela principal, tarefas e loja
+      Auth.jsx       login, cadastro e recuperação de senha
+      Task.jsx       card e janela da tarefa
+      Settings.jsx   seções das configurações
+      Profile.jsx    gerenciamento da conta
+      History.jsx    histórico de duks
+      Streak.jsx     mapa de sequência e dias de repetição
+      data.js        regras de negócio e categorias padrão
+      cloud.js       sincronização com o Supabase
+      prefs.js       preferências do aparelho
+      ui.jsx         componentes compartilhados
+    server/main.py   API de lembretes
+
+## Segurança
+- A chave publishable é pública por design; os dados são protegidos por Row Level Security. Nunca coloque uma chave secret ou `service_role` no front-end.
+- Não faça commit de `.env.local` nem de `server/.env`.
+- Saldo e recompensas são calculados no navegador, então o usuário consegue adulterar os próprios valores.
+
+## Problemas comuns
+
+| Problema | Solução |
+|---|---|
+| "Não foi possível carregar seus dados" | Rode o `supabase.sql` e confira URL e chave |
+| "Faltam no .env" | Preencha as variáveis citadas no `server/.env` |
+| A exclusão de conta pede configuração | Rode o `supabase-account.sql` |
+| Mudança no `.env.local` não faz efeito | Reinicie o `npm run dev` |

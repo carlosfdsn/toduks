@@ -6,3 +6,12 @@
 :root.dark{--bg:#111113;--card:#19191C;--line:#2A2A2F;--fg:#FAF9F5;--mute:#A09F9A;--amb:#F59E0B;color-scheme:dark}
 body{background:var(--bg);color:var(--fg)}
 :focus-visible{outline:2px solid var(--amb);outline-offset:2px}
+:root[data-accent="blue"]{--amb:#3B82F6}
+:root[data-accent="green"]{--amb:#10B981}
+:root[data-accent="purple"]{--amb:#8B5CF6}
+:root[data-accent="pink"]{--amb:#EC4899}
+:root.dark[data-accent="blue"]{--amb:#60A5FA}
+:root.dark[data-accent="green"]{--amb:#34D399}
+:root.dark[data-accent="purple"]{--amb:#A78BFA}
+:root.dark[data-accent="pink"]{--amb:#F472B6}
+:root[data-large]{font-size:112.5%}

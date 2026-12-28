@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef } from 'react';
-import { Tag, Repeat, Sun, Moon, Plus, Check, Coins, Volume2, VolumeX, LogOut } from 'lucide-react';
+import { Tag, Repeat, Sun, Moon, Plus, Check, Coins, Settings as Gear } from 'lucide-react';
 import { motion, AnimatePresence, MotionConfig, animate, useReducedMotion } from 'framer-motion';
 import confetti from 'canvas-confetti';
 import { supabase } from './supabase.js';
@@ -10,6 +10,7 @@ import { box, input, primary, num, card, Del, Chips, Planning, Section } from '.
 import Task from './Task.jsx';
 import History from './History.jsx';
 import Settings from './Settings.jsx';
+import { loadPrefs, savePrefs, applyAppearance, isDark } from './prefs.js';
 
 const flip=(list,k)=>list.includes(k)?list.filter(x=>x!==k):[...list,k];
 const parseBRL=s=>{
@@ -33,9 +34,8 @@ const SOUNDS={
 };
 let audio;
 function play(name){
-  try{
-    if(localStorage.getItem('toduks:mute')==='1')return;
-  }catch(e){}
+  const {sound,volume}=loadPrefs();
+  if(!sound||!volume)return;
   try{
     audio??=new AudioContext();
     audio.resume();
@@ -44,7 +44,7 @@ function play(name){
       osc.type=name==='del'?'triangle':'sine';
       osc.frequency.value=freq;
       gain.gain.setValueAtTime(.0001,t);
-      gain.gain.exponentialRampToValueAtTime(.15,t+.01);
+      gain.gain.exponentialRampToValueAtTime(.2*volume/100,t+.01);
       gain.gain.exponentialRampToValueAtTime(.0001,t+dur);
       osc.connect(gain).connect(audio.destination);
       osc.start(t);
@@ -53,12 +53,12 @@ function play(name){
   }catch(e){}
 }
 
-function initialDark(){
-  try{const t=localStorage.getItem('toduks:theme');if(t)return t==='dark';}catch(e){}
-  return matchMedia('(prefers-color-scheme: dark)').matches;
-}
-
-const party=(opts)=>confetti({colors:['#D97706','#F59E0B','#FCD34D'],disableForReducedMotion:true,...opts});
+const party=(opts)=>{
+  const {confetti:on,motion:moving}=loadPrefs();
+  if(!on||!moving)return;
+  const accent=getComputedStyle(document.documentElement).getPropertyValue('--amb').trim();
+  confetti({colors:[accent,'#FCD34D','#FAF9F5'],disableForReducedMotion:true,...opts});
+};
 
 // Saldo que conta até o novo valor e mostra o ganho/gasto
 function Balance({value}){
@@ -95,7 +95,17 @@ export default function Loader({userId,onLogout}){
 function App({userId,onLogout,storageKey,initial}){
   const [data,setData]=useState(initial.data);
   const unsaved=useCloudSave(storageKey,userId,data,initial);
-  const [dark,setDark]=useState(initialDark);
+  const [prefs,setPrefs]=useState(loadPrefs);
+  const setPref=(k,v)=>setPrefs(p=>({...p,[k]:v}));
+  const dark=isDark(prefs.theme);
+  useEffect(()=>{
+    savePrefs(prefs);
+    applyAppearance(prefs);
+    const media=matchMedia('(prefers-color-scheme: dark)');
+    const follow=()=>applyAppearance(prefs);
+    media.addEventListener('change',follow);
+    return ()=>media.removeEventListener('change',follow);
+  },[prefs]);
   const [title,setTitle]=useState('');
   const [filter,setFilter]=useState('Todas');
   const [item,setItem]=useState('');
@@ -106,14 +116,11 @@ function App({userId,onLogout,storageKey,initial}){
   // vira o dia mesmo com o app aberto
   useEffect(()=>{const i=setInterval(()=>setToday(dayKey()),30000);return ()=>clearInterval(i)},[]);
   const [view,setView]=useState('tarefas');
-  const [mute,setMute]=useState(()=>{try{return localStorage.getItem('toduks:mute')==='1'}catch(e){return false}});
-  const toggleMute=()=>{try{localStorage.setItem('toduks:mute',mute?'0':'1')}catch(e){}setMute(!mute);if(mute)play('toggle')};
-
-  useEffect(()=>{document.documentElement.classList.toggle('dark',dark)},[dark]);
-  const toggleTheme=()=>{play('toggle');setDark(!dark);try{localStorage.setItem('toduks:theme',dark?'light':'dark')}catch(e){}};
+  const toggleTheme=()=>{play('toggle');setPref('theme',dark?'light':'dark')};
 
   const [picked,setPicked]=useState(null);
-  const [priority,setPriority]=useState(1);
+  const [priority,setPriority]=useState(prefs.priority);
+  useEffect(()=>setPriority(prefs.priority),[prefs.priority]);
   const [deadline,setDeadline]=useState('');
   const cats=allCats(data.cats);
   const bonus=bonusActive(log,today);
@@ -125,7 +132,7 @@ function App({userId,onLogout,storageKey,initial}){
     setTitle('');
     setPicked(null);
     setRepeat([]);
-    setPriority(1);
+    setPriority(prefs.priority);
     setDeadline('');
     play('add');
   };
@@ -166,7 +173,7 @@ function App({userId,onLogout,storageKey,initial}){
     timer=setTimeout(sync,800);
     return ()=>{ctrl.abort();clearTimeout(timer)};
   },[reminders]);
-  const remove=(list,id)=>{play('del');setData(d=>({...d,[list]:d[list].filter(x=>x.id!==id)}))};
+  const remove=(list,id)=>{if(prefs.confirmDelete&&!confirm('Remover este item?'))return;play('del');setData(d=>({...d,[list]:d[list].filter(x=>x.id!==id)}))};
   const patchReward=(id,p)=>setData(d=>({...d,rewards:d.rewards.map(r=>r.id===id?{...r,...p}:r)}));
   const redeem=id=>{play('redeem');party({particleCount:180,spread:100,origin:{y:.7}});setData(d=>{
     const r=d.rewards.find(x=>x.id===id);
@@ -187,7 +194,7 @@ function App({userId,onLogout,storageKey,initial}){
   const shown=sortTasks(list.filter(t=>filter==='Todas'||(filter==='Concluídas'?t.done:!t.done&&t.due)));
   const open=rewards.filter(r=>!r.redeemed), got=rewards.filter(r=>r.redeemed);
 
-  return <MotionConfig reducedMotion="user"><div className="max-w-2xl mx-auto px-4">
+  return <MotionConfig reducedMotion={prefs.motion?'user':'always'}><div className="max-w-2xl mx-auto px-4">
     <header className="flex items-center justify-between py-4 border-b border-line">
       <h1 className="flex items-center gap-2 font-display text-3xl font-bold tracking-tight"><img src="/logo.svg" alt="" className="h-10 w-auto"/><span className="sr-only sm:not-sr-only">Toduks</span></h1>
       <div className="flex items-center gap-2">
@@ -196,22 +203,19 @@ function App({userId,onLogout,storageKey,initial}){
           <Balance value={balance}/>
           <span className="text-xs text-mute">duks</span>
         </div>
-        <button onClick={toggleMute} aria-label={mute?'Ativar sons':'Silenciar sons'} className={box+' h-11 w-11 grid place-items-center'}>
-          {mute?<VolumeX size={18}/>:<Volume2 size={18}/>}
-        </button>
         <button onClick={toggleTheme} aria-label={dark?'Ativar modo claro':'Ativar modo escuro'} className={box+' h-11 w-11 grid place-items-center'}>
           {dark?<Sun size={18}/>:<Moon size={18}/>}
         </button>
-        <button onClick={onLogout} aria-label="Sair" className={box+' h-11 w-11 grid place-items-center'}><LogOut size={18}/></button>
+        <button onClick={()=>{play('toggle');setView('ajustes')}} aria-label="Configurações" aria-current={view==='ajustes'?'page':undefined} className={box+' h-11 w-11 grid place-items-center '+(view==='ajustes'?'!border-amb text-amb':'')}><Gear size={18}/></button>
       </div>
     </header>
 
     {unsaved&&<p role="alert" className="mt-3 text-sm text-amb">Sem sincronizar com a nuvem. Os dados estão salvos neste navegador.</p>}
 
-    <div className="mt-6"><Streak log={log} today={today}/></div>
+    {prefs.streak&&view!=='ajustes'&&<div className="mt-6"><Streak log={log} today={today}/></div>}
 
-    <nav className={box+' grid grid-cols-4 gap-1 p-1 mt-6 text-sm sm:text-base'}>
-      {[['tarefas','Tarefas'],['loja','Loja'],['historico','Histórico'],['ajustes','Ajustes']].map(([id,label])=>
+    <nav className={box+' grid grid-cols-3 gap-1 p-1 mt-6 text-sm sm:text-base'}>
+      {[['tarefas','Tarefas'],['loja','Loja'],['historico','Histórico']].map(([id,label])=>
         <button key={id} onClick={()=>{if(view!==id){play('toggle');setView(id)}}} aria-current={view===id?'page':undefined} className="relative py-2 rounded-lg font-display font-semibold">
           {view===id&&<motion.span layoutId="tab" className="absolute inset-0 rounded-lg bg-line" transition={{type:'spring',stiffness:500,damping:35}}/>}
           <span className="relative">{label}</span>
@@ -295,7 +299,7 @@ function App({userId,onLogout,storageKey,initial}){
           {got.map(r=><div key={r.id} className="flex items-center gap-2"><Check size={14}/><span className="flex-1">{r.name}</span><span className="font-mono">-{num(toDuks(r.price))}</span><Del name={r.name} onClick={()=>remove('rewards',r.id)}/></div>)}
         </div>}
       </section>
-      :view==='historico'?<History history={data.history}/>:<Settings data={data} setData={setData}/>}
+      :view==='historico'?<History history={data.history}/>:<Settings data={data} setData={setData} prefs={prefs} setPref={setPref} account={{userId,storageKey,onLogout,unsaved,hasReminders:reminders!=='[]'}}/>}
       </motion.div>
       </AnimatePresence>
     </main>
