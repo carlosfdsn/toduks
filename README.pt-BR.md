@@ -2,6 +2,8 @@
 
 [English](README.md) | **Português**
 
+**Links:** [Landing page](https://toduks.vercel.app/) · [Aplicativo](https://toduks-app.vercel.app/)
+
 To-Do gamificado: concluir tarefas rende duks, que viram recompensas escolhidas por você (R$ 1,00 = 1.000 duks).
 
 ## Funcionalidades
