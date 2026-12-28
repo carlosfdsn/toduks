@@ -1,18 +1,20 @@
 import { t as tr, translatedCategory } from './i18n.js';
 import { useState, useEffect, useRef } from 'react';
 import { motion } from 'framer-motion';
-import { Check, Plus, Pencil, X, AlignLeft, ListChecks, Tag, Repeat, Flag, CalendarDays, Bell } from 'lucide-react';
+import { Check, Plus, Pencil, X, AlignLeft, ListChecks, Tag, Repeat, Flag, CalendarDays, Bell, GripVertical, ArrowUp, ArrowDown } from 'lucide-react';
 import { RepeatPicker, repeatLabel } from './Streak.jsx';
 import { isSubDone, uid, PRIORITIES } from './data.js';
-import { box, field, num, Duk, brDate, card, Del, Chips, Planning, Section, primary } from './ui.jsx';
+import { box, field, num, Duk, brDate, card, Del, Chips, Planning, Section, primary, PriorityDot } from './ui.jsx';
 
 const iconButton = 'p-2 rounded-lg text-mute hover:text-fg hover:bg-line shrink-0';
 
-function TaskModal({ t, cats, today, offline, onClose, onPatch, onCats, onRepeat }) {
+function TaskModal({ t, cats, today, offline, onClose, onPatch, onCats, onRepeat, onSubAction, confirmDelete }) {
   const ref = useRef(null);
   const [editing, setEditing] = useState(false);
   const [title, setTitle] = useState(t.title);
   const [sub, setSub] = useState('');
+  const [subEdit, setSubEdit] = useState(null);
+  const [subTitle, setSubTitle] = useState('');
   useEffect(() => {
     const dialog = ref.current;
     if (!dialog.open) dialog.showModal();
@@ -29,8 +31,21 @@ function TaskModal({ t, cats, today, offline, onClose, onPatch, onCats, onRepeat
   const addSub = (e) => {
     e.preventDefault();
     if (!sub.trim()) return;
-    onPatch({ subs: [...subs, { id: uid(), title: sub.trim(), doneOn: null }] });
+    onSubAction({ type: 'add', id: uid(), title: sub });
     setSub('');
+  };
+  const editSub = (s) => { setSubEdit(s.id); setSubTitle(s.title); };
+  const cancelSub = () => { setSubEdit(null); setSubTitle(''); };
+  const saveSub = (e) => {
+    e.preventDefault();
+    if (!subTitle.trim()) return;
+    onSubAction({ type: 'rename', id: subEdit, title: subTitle });
+    cancelSub();
+  };
+  const removeSub = (s) => {
+    if (confirmDelete && !confirm(tr("Remover este item?"))) return;
+    onSubAction({ type: 'remove', id: s.id });
+    if (subEdit === s.id) cancelSub();
   };
   const info = [
     { icon: Tag, label: tr("Categoria"), value: t.cats.map((k) => cats[k] ? translatedCategory(k, cats[k]) : '').join(', ') },
@@ -70,25 +85,34 @@ function TaskModal({ t, cats, today, offline, onClose, onPatch, onCats, onRepeat
             : <p className={'whitespace-pre-wrap break-words text-sm ' + (t.desc ? '' : 'text-mute')}>{t.desc || tr("Sem descrição.")}</p>}
         </Section>
 
-        {(editing || subs.length > 0) && <Section icon={ListChecks} title={tr("Subtarefas")} extra={subs.length > 0 && `${finished}/${subs.length}`}>
+        <Section icon={ListChecks} title={tr("Subtarefas")} extra={subs.length > 0 && `${finished}/${subs.length}`}>
           {subs.length > 0 && <div className="h-1.5 rounded-full bg-line overflow-hidden"><div className="h-full bg-amb transition-all" style={{ width: (finished / subs.length) * 100 + '%' }} /></div>}
           <ul className="space-y-1">
             {subs.map((s) => {
               const done = isSubDone(t, s, today);
               return (
                 <li key={s.id} className="flex items-center gap-3 rounded-lg border border-line bg-bg px-3 py-1.5 text-sm">
-                  <input type="checkbox" checked={done} aria-label={s.title} onChange={() => onPatch({ subs: subs.map((x) => (x.id === s.id ? { ...x, doneOn: done ? null : today } : x)) })} className="accent-amb w-4 h-4" />
-                  <span className={'flex-1 break-words py-1 ' + (done ? 'line-through text-mute' : '')}>{s.title}</span>
-                  {editing && <Del name={s.title} onClick={() => onPatch({ subs: subs.filter((x) => x.id !== s.id) })} />}
+                  <input type="checkbox" checked={done} aria-label={s.title} onChange={() => onSubAction({ type: 'toggle', id: s.id })} className="accent-amb w-4 h-4 shrink-0" />
+                  {subEdit === s.id ? <form onSubmit={saveSub} className="flex flex-1 min-w-0 items-center gap-1">
+                    <input autoFocus value={subTitle} onChange={(e) => setSubTitle(e.target.value)} maxLength={300}
+                      onKeyDown={(e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); cancelSub(); } }}
+                      aria-label={tr("Editar subtarefa")} className={field + ' flex-1 min-w-0'} />
+                    <button type="submit" disabled={!subTitle.trim()} aria-label={tr("Salvar subtarefa")} className={iconButton + ' disabled:opacity-30'}><Check size={16} /></button>
+                    <button type="button" onClick={cancelSub} aria-label={tr("Cancelar edição")} className={iconButton}><X size={16} /></button>
+                  </form> : <>
+                    <span className={'flex-1 min-w-0 break-words py-1 ' + (done ? 'line-through text-mute' : '')}>{s.title}</span>
+                    <button type="button" onClick={() => editSub(s)} aria-label={tr("Editar subtarefa") + ': ' + s.title} className={iconButton}><Pencil size={15} /></button>
+                    <Del name={s.title} onClick={() => removeSub(s)} />
+                  </>}
                 </li>
               );
             })}
           </ul>
-          {editing && <form onSubmit={addSub} className="flex gap-2">
+          <form onSubmit={addSub} className="flex gap-2">
             <input value={sub} onChange={(e) => setSub(e.target.value)} maxLength={300} placeholder={tr("Nova subtarefa")} aria-label={tr("Nova subtarefa")} className="flex-1 min-w-0 h-10 bg-bg border border-line rounded-xl px-3 text-sm focus:border-amb" />
             <button disabled={!sub.trim()} aria-label={tr("Adicionar subtarefa")} className={primary + ' w-10 grid place-items-center'}><Plus size={16} /></button>
-          </form>}
-        </Section>}
+          </form>
+        </Section>
 
         {editing && <div className="space-y-5 border-t border-line pt-5">
           <Planning priority={t.priority} deadline={t.deadline} remind={t.remind} showDeadline={!t.repeat.length}
@@ -101,16 +125,34 @@ function TaskModal({ t, cats, today, offline, onClose, onPatch, onCats, onRepeat
   );
 }
 
-export default function Task({ t, value, today, open, onOpen, onClose, onToggle, onRemove, ...modal }) {
+export default function Task({ t, value, today, open, onOpen, onClose, onToggle, onRemove, drag, ...modal }) {
+  const [moveMenu, setMoveMenu] = useState(false);
   const repeating = t.repeat?.length > 0;
   const late = !repeating && !t.done && t.deadline && t.deadline < today;
   return (
-    <motion.li {...card} className={box + ' flex items-center gap-3 px-4 py-3'}>
+    <motion.li {...card} onDragOver={drag.onOver} onDragLeave={drag.onLeave} onDrop={drag.onDrop}
+      className={box + ' relative flex items-center gap-2 sm:gap-3 px-3 sm:px-4 py-3' + (drag.active ? ' !border-amb' : '')}>
+      {drag.position && <span aria-hidden="true" className={'absolute inset-x-0 h-0.5 rounded-full bg-amb pointer-events-none ' + (drag.position === 'before' ? '-top-1' : '-bottom-1')} />}
+      {drag.enabled && <div className="relative shrink-0">
+        <button type="button" draggable onDragStart={drag.onStart} onDragEnd={drag.onEnd}
+          onClick={() => setMoveMenu((v) => !v)} onKeyDown={(e) => {
+            if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+              e.preventDefault();
+              drag.move(e.key === 'ArrowUp' ? -1 : 1);
+            } else if (e.key === 'Escape') setMoveMenu(false);
+          }}
+          aria-label={tr("Reordenar tarefa") + ': ' + t.title} aria-expanded={moveMenu} title={tr("Arraste ou use as setas para mover")}
+          className="p-1 rounded text-mute hover:text-fg cursor-grab active:cursor-grabbing"><GripVertical size={18} /></button>
+        {moveMenu && <div className="absolute z-20 top-full left-0 flex gap-1 rounded-lg border border-line bg-card p-1 shadow-lg">
+          <button type="button" disabled={!drag.canUp} className={iconButton + ' disabled:opacity-30'} aria-label={tr("Mover para cima")} onClick={() => { drag.move(-1); setMoveMenu(false); }}><ArrowUp size={16} /></button>
+          <button type="button" disabled={!drag.canDown} className={iconButton + ' disabled:opacity-30'} aria-label={tr("Mover para baixo")} onClick={() => { drag.move(1); setMoveMenu(false); }}><ArrowDown size={16} /></button>
+        </div>}
+      </div>}
       <button role="checkbox" aria-checked={t.done} aria-label={t.title} onClick={onToggle} disabled={!t.due} className={'disabled:opacity-30 disabled:cursor-not-allowed w-6 h-6 shrink-0 rounded-md border grid place-items-center ' + (t.done ? 'bg-amb border-amb text-[#111113]' : 'border-mute')}>
         {t.done && <motion.span initial={{ scale: 0, rotate: -90 }} animate={{ scale: 1, rotate: 0 }}><Check size={16} /></motion.span>}
       </button>
       <button type="button" onClick={onOpen} aria-haspopup="dialog" className="flex-1 min-w-0 self-stretch text-left">
-        <span className={'block break-words ' + (t.done ? 'line-through text-mute' : '')}>{t.title}</span>
+        <span className="flex items-center gap-2 min-w-0"><PriorityDot priority={t.priority} /><span className={'min-w-0 break-words ' + (t.done ? 'line-through text-mute' : '')}>{t.title}</span></span>
         <span className={'flex items-center gap-1 mt-1 text-xs ' + (late ? 'text-amb' : 'text-mute')}>
           {repeating ? <Repeat size={13} className="shrink-0" /> : <CalendarDays size={13} className="shrink-0" />}
           <span>{repeating ? `${tr("Repete")}: ${repeatLabel(t.repeat)}` : t.deadline ? `${tr(late ? "Atrasada" : "Vence em")}: ${brDate(t.deadline)}` : tr("Sem data")}</span>

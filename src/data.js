@@ -14,7 +14,7 @@ export const DEFAULT_CATS = {
 export const PRIORITIES = ['Baixa', 'Média', 'Alta'];
 export const STREAK_DAYS = 7;
 export const BONUS = 1.1;
-export const EMPTY = { balance: 0, log: {}, tasks: [], rewards: [], cats: {}, history: [] };
+export const EMPTY = { balance: 0, log: {}, tasks: [], rewards: [], cats: {}, history: [], taskOrder: {} };
 
 export const norm = (s) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 export const allCats = (custom) => ({ ...DEFAULT_CATS, ...custom });
@@ -35,6 +35,26 @@ export const bonusActive = (log, today) => streakOf({ ...log, [today]: (log[toda
 const record = (history, amount, label) => (amount ? [{ id: uid(), at: Date.now(), amount, label }, ...history].slice(0, 200) : history);
 export const move = (d, amount, label) => ({ ...d, balance: d.balance + amount, history: record(d.history, amount, label) });
 const replace = (tasks, id, patch) => tasks.map((t) => (t.id === id ? { ...t, ...patch } : t));
+
+// Subtasks only affect the parent checklist, never its duks or completion.
+export function changeSubtask(d, taskId, action, today) {
+  const task = d.tasks.find((t) => t.id === taskId);
+  if (!task) return d;
+  const subs = task.subs ?? [];
+  const title = typeof action.title === 'string' ? action.title.trim().slice(0, 300) : '';
+  const current = subs.find((s) => s.id === action.id);
+  let next;
+  if (action.type === 'add' && action.id && !current && title) {
+    next = [...subs, { id: action.id, title, doneOn: null }];
+  } else if (current && action.type === 'rename' && title && title !== current.title) {
+    next = subs.map((s) => s.id === action.id ? { ...s, title } : s);
+  } else if (current && action.type === 'toggle') {
+    next = subs.map((s) => s.id === action.id ? { ...s, doneOn: isSubDone(task, s, today) ? null : today } : s);
+  } else if (current && action.type === 'remove') {
+    next = subs.filter((s) => s.id !== action.id);
+  } else return d;
+  return { ...d, tasks: replace(d.tasks, taskId, { subs: next }) };
+}
 
 export function toggleTask(d, id, today) {
   const t = d.tasks.find((x) => x.id === id);
@@ -99,10 +119,15 @@ export function normalize(d) {
       earned: Number.isFinite(t.earned) ? t.earned : null,
     };
   });
+  const taskIds = new Set(tasks.map((t) => t.id));
   return {
     balance: d.balance,
     log: Object.fromEntries(Object.entries(isObj(d.log) ? d.log : {}).filter(([k, n]) => date(k) && Number.isFinite(n))),
     tasks,
+    taskOrder: Object.fromEntries(GROUPS.flatMap((name) => {
+      const ids = d.taskOrder?.[name];
+      return Array.isArray(ids) ? [[name, [...new Set(ids.filter((id) => taskIds.has(id)))]]] : [];
+    })),
     rewards: list(d.rewards).filter((r) => str(r.id) && str(r.name) && Number.isFinite(r.price) && r.price > 0),
     cats: custom,
     history: list(d.history).filter((h) => str(h.id) && Number.isFinite(h.at) && Number.isFinite(h.amount) && typeof h.label === 'string').slice(0, 200),
@@ -132,10 +157,29 @@ function groupOf(t, date, today) {
   return ahead === 0 ? 'Este mês' : ahead === 1 ? 'Próximo mês' : 'Mais tarde';
 }
 
-// [[título, tarefas]], só com grupos não vazios; dentro de cada um, por data e depois prioridade
-export function groupTasks(list, today) {
+// Non-empty date groups, with manual order when available and date/priority as fallback.
+export function groupTasks(list, today, taskOrder = {}) {
   const rows = list.map((t) => ({ t, date: dateOf(t, today) }))
     .sort((a, b) => a.date.localeCompare(b.date) || b.t.priority - a.t.priority);
-  return GROUPS.map((name) => [name, rows.filter((r) => groupOf(r.t, r.date, today) === name).map((r) => r.t)])
+  return GROUPS.map((name) => {
+    const rank = new Map((taskOrder[name] ?? []).map((id, index) => [id, index]));
+    const items = rows.filter((r) => groupOf(r.t, r.date, today) === name).map((r) => r.t);
+    items.sort((a, b) => (rank.get(a.id) ?? Infinity) - (rank.get(b.id) ?? Infinity));
+    return [name, items];
+  })
     .filter(([, tasks]) => tasks.length);
+}
+
+// Reordering only changes the visual order in a date group, not task dates or rewards.
+export function reorderTask(d, group, sourceId, targetId, position, today) {
+  if (sourceId === targetId || !['before', 'after'].includes(position)) return d;
+  const list = d.tasks.map((t) => ({ ...t, done: isDone(t, today) }));
+  const items = groupTasks(list, today, d.taskOrder).find(([name]) => name === group)?.[1];
+  if (!items) return d;
+  const ids = items.map((t) => t.id);
+  if (!ids.includes(sourceId) || !ids.includes(targetId)) return d;
+  const next = ids.filter((id) => id !== sourceId);
+  next.splice(next.indexOf(targetId) + (position === 'after' ? 1 : 0), 0, sourceId);
+  if (next.every((id, i) => id === ids[i])) return d;
+  return { ...d, taskOrder: { ...d.taskOrder, [group]: next } };
 }

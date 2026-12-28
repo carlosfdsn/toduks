@@ -62,6 +62,11 @@ function DateField({ icon, title, value, min, onChange }) {
 
 const DOTS = ['bg-mute', 'bg-amb', 'bg-red-500'];
 
+export function PriorityDot({ priority }) {
+  const label = tr("Prioridade") + ': ' + tr(PRIORITIES[priority]);
+  return <span role="img" aria-label={label} title={label} className={'inline-block w-2.5 h-2.5 rounded-full shrink-0 ' + DOTS[priority]} />;
+}
+
 export function Planning({ priority, deadline, remind, showDeadline, onPriority, onDeadline, onRemind }) {
   return (
     <div className="space-y-4">
@@ -70,7 +75,7 @@ export function Planning({ priority, deadline, remind, showDeadline, onPriority,
           {PRIORITIES.map((name, i) => (
             <button type="button" role="radio" aria-checked={priority === i} key={name} onClick={() => onPriority(i)}
               className={'flex items-center justify-center gap-2 h-9 rounded-lg text-sm ' + (priority === i ? 'bg-card border border-line font-semibold shadow-sm' : 'text-mute hover:text-fg')}>
-              <span className={'w-2 h-2 rounded-full ' + DOTS[i]} />{tr(name)}
+              <span aria-hidden="true" className={'w-2 h-2 rounded-full ' + DOTS[i]} />{tr(name)}
             </button>
           ))}
         </div>

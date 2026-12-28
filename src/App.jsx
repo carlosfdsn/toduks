@@ -7,7 +7,7 @@ import confetti from 'canvas-confetti';
 import { supabase } from './supabase.js';
 import { useInitialData, useCloudSave } from './cloud.js';
 import { Streak, RepeatPicker } from './Streak.jsx';
-import { dayKey, isDone, isDue, uid, allCats, detect, worth, boost, bonusActive, toggleTask, setTaskCats, groupTasks, move } from './data.js';
+import { dayKey, isDone, isDue, uid, allCats, detect, worth, boost, bonusActive, toggleTask, setTaskCats, groupTasks, changeSubtask, reorderTask, move } from './data.js';
 import { box, input, primary, num, Duk, card, Del, Chips, Planning, Section } from './ui.jsx';
 import Task from './Task.jsx';
 import History from './History.jsx';
@@ -153,6 +153,8 @@ function App({userId,onLogout,storageKey,initial}){
   const cats=allCats(data.cats);
   const bonus=bonusActive(log,today);
   const [editing,setEditing]=useState(null);
+  const [dragging,setDragging]=useState(null);
+  const [dropTarget,setDropTarget]=useState(null);
   const selected=(picked??detect(title,cats)).filter(k=>cats[k]);
   const addTask=()=>{
     if(!title.trim()||!selected.length)return;
@@ -179,6 +181,53 @@ function App({userId,onLogout,storageKey,initial}){
   })};
   const changeRepeat=(id,value)=>setData(d=>({...d,tasks:d.tasks.map(x=>x.id===id?{...x,done:isDone(x,today),repeat:value}:x)}));
   const patchTask=(id,p)=>setData(d=>({...d,tasks:d.tasks.map(x=>x.id===id?{...x,...p}:x)}));
+
+  const subAction=(id,action)=>setData(d=>changeSubtask(d,id,action,today));
+  const moveTask=(group,source,target,position)=>setData(d=>reorderTask(d,group,source,target,position,today));
+  const clearDrag=()=>{setDragging(null);setDropTarget(null)};
+  const dropPosition=e=>{
+    const rect=e.currentTarget.getBoundingClientRect();
+    return e.clientY<rect.top+rect.height/2?'before':'after';
+  };
+  const dragProps=(group,items,index)=>{
+    const id=items[index].id;
+    const valid=dragging?.group===group&&dragging.id!==id;
+    return {
+      enabled:items.length>1,
+      active:dragging?.id===id,
+      position:dropTarget?.id===id?dropTarget.position:null,
+      canUp:index>0,canDown:index<items.length-1,
+      move:delta=>{
+        const target=items[index+delta];
+        if(target)moveTask(group,id,target.id,delta<0?'before':'after');
+      },
+      onStart:e=>{
+        e.dataTransfer.effectAllowed='move';
+        e.dataTransfer.setData('text/plain',id);
+        const row=e.currentTarget.closest('li');
+        if(row){const rect=row.getBoundingClientRect();e.dataTransfer.setDragImage?.(row,e.clientX-rect.left,e.clientY-rect.top)}
+        setDragging({id,group});setDropTarget(null);
+      },
+      onEnd:clearDrag,
+      onOver:e=>{
+        if(!dragging)return;
+        if(!valid){setDropTarget(null);return}
+        e.preventDefault();
+        e.dataTransfer.dropEffect='move';
+        const position=dropPosition(e);
+        setDropTarget(prev=>prev?.id===id&&prev.position===position?prev:{id,position});
+      },
+      onLeave:e=>{
+        if(!(e.relatedTarget instanceof Node)||!e.currentTarget.contains(e.relatedTarget))setDropTarget(prev=>prev?.id===id?null:prev);
+      },
+      onDrop:e=>{
+        if(!valid)return;
+        e.preventDefault();
+        moveTask(group,dragging.id,id,dropPosition(e));
+        clearDrag();
+      },
+    };
+  };
 
   const reminders=JSON.stringify(tasks.filter(t=>t.remind&&(t.repeat?.length||!t.done))
     .map(t=>({id:t.id,title:t.title.slice(0,300),desc:t.desc??'',date:t.remind,repeat:t.repeat??[]})));
@@ -278,12 +327,13 @@ function App({userId,onLogout,storageKey,initial}){
         </div>
         <ul className="space-y-2">
           <AnimatePresence initial={false}>
-          {groupTasks(shown,today).flatMap(([group,items])=>[
+          {groupTasks(shown,today,data.taskOrder).flatMap(([group,items])=>[
             <motion.li layout key={group} initial={{opacity:0}} animate={{opacity:1}} exit={{opacity:0}} className={'px-1 pt-2 text-xs font-semibold uppercase tracking-wide '+(group==='Atrasadas'?'text-amb':'text-mute')}>{tr(group)}</motion.li>,
-            ...items.map(t=><Task key={t.id} t={t} cats={cats} today={today} offline={offline}
+            ...items.map((t,index)=><Task key={t.id} t={t} cats={cats} today={today} offline={offline}
             value={t.done?t.earned??worth(t.cats,cats):boost(worth(t.cats,cats),bonus)}
             open={editing===t.id} onOpen={()=>setEditing(t.id)} onClose={()=>setEditing(null)}
             onToggle={e=>toggle(t.id,e)} onRemove={()=>remove('tasks',t.id)}
+            drag={dragProps(group,items,index)} confirmDelete={prefs.confirmDelete} onSubAction={action=>subAction(t.id,action)}
             onPatch={p=>patchTask(t.id,p)} onCats={k=>changeCat(t.id,k)} onRepeat={v=>changeRepeat(t.id,v)}/>),
           ])}
           </AnimatePresence>
