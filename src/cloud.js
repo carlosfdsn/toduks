@@ -1,11 +1,10 @@
 import { useState, useEffect } from 'react';
 import { supabase } from './supabase.js';
+import { EMPTY, normalize } from './data.js';
 
-const EMPTY = { balance: 0, log: {}, tasks: [], rewards: [] };
-const valid = (d) => d && Array.isArray(d.tasks) && Array.isArray(d.rewards) && Number.isFinite(d.balance);
 const read = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
 const write = (k, v) => { try { v === null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch {} };
-const readData = (k) => { try { const d = JSON.parse(read(k)); return valid(d) ? d : null; } catch { return null; } };
+const readData = (k) => { try { const d = JSON.parse(read(k)); return normalize(d); } catch { return null; } };
 
 export function useInitialData(key, userId) {
   const [state, setState] = useState({});
@@ -18,7 +17,7 @@ export function useInitialData(key, userId) {
       const { data: row, error } = await supabase.from('toduks_data').select('data').eq('user_id', userId).maybeSingle();
       if (!alive) return;
       if (error) return setState(local ? { data: local, pending: read(key + ':dirty') === '1' } : { error: true });
-      const remote = valid(row?.data) ? row.data : null;
+      const remote = normalize(row?.data);
       if (local && (!remote || read(key + ':dirty') === '1')) return setState({ data: local, pending: true });
       write(key + ':dirty', null);
       setState({ data: remote ?? EMPTY, pending: false });

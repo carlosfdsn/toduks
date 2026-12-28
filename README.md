@@ -7,6 +7,11 @@ A gamified to-do app: finishing tasks earns duks, which you spend on rewards (R$
 ## Features
 - Tasks with categories, recurrence and a daily streak
 - Reward store
+- Due dates, priorities and subtasks
+- Custom categories
+- Duks history and a +10% bonus after a 7-day streak
+- Installable PWA that opens offline
+- JSON export and import
 - Login and password recovery with Supabase
 - Cloud sync, with a local copy in the browser
 - E-mail reminders with FastAPI
@@ -41,5 +46,6 @@ Reminders are sent to the logged-in account's e-mail. `SMTP_USER` is only the se
 
 ## Where to edit
 In `src/App.jsx`:
-- `CATS`: categories, values and keywords
 - `fetchPrice`: placeholder for a future price API
+
+Default categories are in `DEFAULT_CATS` (`src/data.js`).

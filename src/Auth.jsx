@@ -111,7 +111,13 @@ export default function Gate() {
     if (!supabase) return;
     const { data } = supabase.auth.onAuthStateChange((event, s) => {
       if (event === 'PASSWORD_RECOVERY') setRecovery(true);
-      setSession(s);
+      let offline = null;
+      try {
+        if (s) localStorage.setItem('toduks:user', s.user.id);
+        else if (event === 'SIGNED_OUT') localStorage.removeItem('toduks:user');
+        else if (!navigator.onLine) offline = localStorage.getItem('toduks:user');
+      } catch {}
+      setSession(s ?? (offline ? { user: { id: offline } } : null));
     });
     return () => data.subscription.unsubscribe();
   }, []);

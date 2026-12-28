@@ -1,0 +1,113 @@
+export const dayKey = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+export const toDate = (key) => new Date(key + 'T12:00');
+export const shift = (key, n) => { const d = toDate(key); d.setDate(d.getDate() + n); return dayKey(d); };
+export const isDone = (t, today) => (t.repeat?.length ? t.doneOn === today : t.done);
+export const isDue = (t, today) => !t.repeat?.length || t.repeat.includes(toDate(today).getDay()) || t.doneOn === today;
+export const isSubDone = (t, s, today) => (t.repeat?.length ? s.doneOn === today : !!s.doneOn);
+export const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+
+export const DEFAULT_CATS = {
+  trabalho: { label: 'Trabalho', duks: 600, words: 'trabalho reuniao relatorio cliente email projeto apresentacao deploy planilha proposta contrato sprint chefe chamado glpi' },
+  estudos: { label: 'Estudos', duks: 400, words: 'estudar estudo ler leitura curso aula prova revisar exercicio livro capitulo ingles faculdade artigo resumo tcc ctf portswigger' },
+  pessoal: { label: 'Pessoal', duks: 150, words: 'academia treino correr mercado limpar lavar cozinhar medico dentista casa comprar pagar conta meditar arrumar cachorro farmacia caminhar' },
+};
+export const PRIORITIES = ['Baixa', 'Média', 'Alta'];
+export const STREAK_DAYS = 7;
+export const BONUS = 1.1;
+export const EMPTY = { balance: 0, log: {}, tasks: [], rewards: [], cats: {}, history: [] };
+
+export const norm = (s) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+export const allCats = (custom) => ({ ...DEFAULT_CATS, ...custom });
+export const detect = (text, cats) => {
+  const tokens = norm(text).split(/[^a-z]+/);
+  return Object.keys(cats).filter((k) => norm(cats[k].words).split(/[^a-z]+/).some((w) => w && (tokens.includes(w) || tokens.includes(w + 's'))));
+};
+export const worth = (ids, cats) => Math.max(0, ...ids.map((k) => cats[k]?.duks ?? 0));
+export const boost = (value, on) => (on ? Math.round(value * BONUS) : value);
+
+export function streakOf(log, today) {
+  let n = 0;
+  for (let k = log[today] ? today : shift(today, -1); log[k]; k = shift(k, -1)) n++;
+  return n;
+}
+export const bonusActive = (log, today) => streakOf({ ...log, [today]: (log[today] || 0) + 1 }, today) >= STREAK_DAYS;
+
+const record = (history, amount, label) => (amount ? [{ id: uid(), at: Date.now(), amount, label }, ...history].slice(0, 200) : history);
+export const move = (d, amount, label) => ({ ...d, balance: d.balance + amount, history: record(d.history, amount, label) });
+const replace = (tasks, id, patch) => tasks.map((t) => (t.id === id ? { ...t, ...patch } : t));
+
+export function toggleTask(d, id, today) {
+  const t = d.tasks.find((x) => x.id === id);
+  if (!t) return d;
+  const cats = allCats(d.cats);
+  const log = { ...d.log };
+  if (isDone(t, today)) {
+    const day = t.doneOn;
+    if (day) log[day] = Math.max(0, (log[day] || 0) - 1);
+    const amount = t.earned ?? worth(t.cats, cats);
+    return move({ ...d, log, tasks: replace(d.tasks, id, { done: false, doneOn: null, earned: null, bonus: false }) }, -amount, 'Desmarcada: ' + t.title);
+  }
+  const bonus = bonusActive(log, today);
+  log[today] = (log[today] || 0) + 1;
+  const earned = boost(worth(t.cats, cats), bonus);
+  return move({ ...d, log, tasks: replace(d.tasks, id, { done: true, doneOn: today, earned, bonus }) }, earned, (bonus ? 'Concluída com bônus: ' : 'Concluída: ') + t.title);
+}
+
+export function setTaskCats(d, id, ids, today) {
+  const t = d.tasks.find((x) => x.id === id);
+  if (!t || !ids.length) return d;
+  if (!isDone(t, today)) return { ...d, tasks: replace(d.tasks, id, { cats: ids }) };
+  const cats = allCats(d.cats);
+  const before = t.earned ?? worth(t.cats, cats);
+  const earned = boost(worth(ids, cats), t.bonus);
+  return move({ ...d, tasks: replace(d.tasks, id, { cats: ids, earned }) }, earned - before, 'Categoria ajustada: ' + t.title);
+}
+
+export function removeCat(d, id) {
+  const { [id]: _, ...cats } = d.cats;
+  const tasks = d.tasks.map((t) => {
+    if (!t.cats.includes(id)) return t;
+    const left = t.cats.filter((k) => k !== id);
+    const earned = t.done ? t.earned ?? worth(t.cats, allCats(d.cats)) : t.earned;
+    return { ...t, earned, cats: left.length ? left : ['pessoal'] };
+  });
+  return { ...d, cats, tasks };
+}
+
+export const sortTasks = (list) => [...list].sort((a, b) =>
+  a.done - b.done || b.priority - a.priority || (a.deadline || '9999').localeCompare(b.deadline || '9999'));
+
+const isObj = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
+const str = (v) => (typeof v === 'string' ? v : '');
+const date = (v) => (/^\d{4}-\d{2}-\d{2}$/.test(str(v)) && !Number.isNaN(toDate(v).getTime()) ? v : '');
+const list = (v) => (Array.isArray(v) ? v.filter(isObj) : []);
+
+export function normalize(d) {
+  if (!isObj(d) || !Array.isArray(d.tasks) || !Array.isArray(d.rewards) || !Number.isFinite(d.balance)) return null;
+  const custom = Object.fromEntries(Object.entries(isObj(d.cats) ? d.cats : {})
+    .filter(([k, c]) => /^c[a-z0-9]+$/.test(k) && isObj(c) && str(c.label) && Number.isFinite(c.duks) && c.duks >= 1 && c.duks <= 1000)
+    .map(([k, c]) => [k, { label: c.label, duks: Math.round(c.duks), words: str(c.words) }]));
+  const cats = allCats(custom);
+  const tasks = list(d.tasks).filter((t) => str(t.id) && str(t.title)).map((t) => {
+    const ids = Array.isArray(t.cats) ? t.cats.filter((k) => Object.hasOwn(cats, k)) : [];
+    return {
+      ...t,
+      cats: ids.length ? ids : ['pessoal'],
+      repeat: Array.isArray(t.repeat) ? t.repeat.filter((n) => Number.isInteger(n) && n >= 0 && n <= 6) : [],
+      subs: list(t.subs).filter((s) => str(s.id) && str(s.title)),
+      priority: [0, 1, 2].includes(t.priority) ? t.priority : 1,
+      deadline: date(t.deadline),
+      remind: date(t.remind),
+      desc: str(t.desc),
+      earned: Number.isFinite(t.earned) ? t.earned : null,
+    };
+  });
+  return {
+    balance: d.balance,
+    log: Object.fromEntries(Object.entries(isObj(d.log) ? d.log : {}).filter(([k, n]) => date(k) && Number.isFinite(n))),
+    tasks,
+    rewards: list(d.rewards).filter((r) => str(r.id) && str(r.name) && Number.isFinite(r.price) && r.price > 0),
+    cats: custom,
+    history: list(d.history).filter((h) => str(h.id) && Number.isFinite(h.at) && Number.isFinite(h.amount) && typeof h.label === 'string').slice(0, 200),
+  };
+}

@@ -1,33 +1,23 @@
 import { useState, useEffect, useRef } from 'react';
-import { Sun, Moon, Plus, Check, Trash2, Coins, Volume2, VolumeX, LogOut } from 'lucide-react';
+import { Sun, Moon, Plus, Check, Coins, Volume2, VolumeX, LogOut } from 'lucide-react';
 import { motion, AnimatePresence, MotionConfig, animate, useReducedMotion } from 'framer-motion';
 import confetti from 'canvas-confetti';
 import { supabase } from './supabase.js';
 import { useInitialData, useCloudSave } from './cloud.js';
-import { Streak, RepeatPicker, repeatLabel, dayKey, isDone, isDue } from './Streak.jsx';
+import { Streak, RepeatPicker } from './Streak.jsx';
+import { dayKey, isDone, isDue, uid, allCats, detect, worth, boost, bonusActive, toggleTask, setTaskCats, sortTasks, move } from './data.js';
+import { box, input, primary, num, card, Del, Chips, Planning } from './ui.jsx';
+import Task from './Task.jsx';
+import History from './History.jsx';
+import Settings from './Settings.jsx';
 
-const CATS={
-  trabalho:{label:'Trabalho',duks:600,words:'trabalho reuniao relatorio cliente email projeto apresentacao deploy planilha proposta contrato sprint chefe chamado glpi'},
-  estudos:{label:'Estudos',duks:400,words:'estudar estudo ler leitura curso aula prova revisar exercicio livro capitulo ingles faculdade artigo resumo tcc ctf portswigger'},
-  pessoal:{label:'Pessoal',duks:150,words:'academia treino correr mercado limpar lavar cozinhar medico dentista casa comprar pagar conta meditar arrumar cachorro farmacia caminhar'},
-};
-const norm=s=>s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'');
-// palavra inteira (com plural simples): "casa" não casa com "casaco"
-const detect=text=>{
-  const tokens=norm(text).split(/[^a-z]+/);
-  return Object.keys(CATS).filter(k=>CATS[k].words.split(' ').some(w=>tokens.includes(w)||tokens.includes(w+'s')));
-};
-// Várias categorias valem a maior recompensa (somar permitiria marcar tudo para farmar duks)
-const worth=cats=>Math.max(...cats.map(k=>CATS[k].duks));
 const flip=(list,k)=>list.includes(k)?list.filter(x=>x!==k):[...list,k];
-const num=n=>n.toLocaleString('pt-BR');
 const parseBRL=s=>{
   const t=s.replace(/[R$\s]/g,'');
   const n=Number(t.includes(',')?t.replace(/\./g,'').replace(',','.'):/^\d{1,3}(\.\d{3})+$/.test(t)?t.replace(/\./g,''):t);
   return Number.isFinite(n)&&n>0?Math.round(n*100)/100:null;
 };
 const toDuks=brl=>Math.round(brl*1000);
-const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 
 // Ponto de integração com a API Python: retornar o preço em reais (number) ou null.
 async function fetchPrice(name){ return null; }
@@ -68,14 +58,6 @@ function initialDark(){
   return matchMedia('(prefers-color-scheme: dark)').matches;
 }
 
-const box='bg-card border border-line rounded-xl';
-const input='min-w-0 bg-transparent focus-visible:!outline-none text-[15px] placeholder:text-mute';
-const primary='rounded-lg bg-amb text-[#111113] font-medium disabled:opacity-30 disabled:cursor-not-allowed';
-const Del=({onClick,name})=><button onClick={onClick} aria-label={'Remover '+name} className="p-1.5 rounded-md text-mute hover:text-fg"><Trash2 size={16}/></button>;
-
-// Props de entrada, saída e reordenação dos cards
-const card={layout:true,initial:{opacity:0,y:-12,scale:.96},animate:{opacity:1,y:0,scale:1},exit:{opacity:0,x:60,transition:{duration:.2}},transition:{type:'spring',stiffness:400,damping:30}};
-
 const party=(opts)=>confetti({colors:['#D97706','#F59E0B','#FCD34D'],disableForReducedMotion:true,...opts});
 
 // Saldo que conta até o novo valor e mostra o ganho/gasto
@@ -100,18 +82,6 @@ function Balance({value}){
       </motion.span>}
     </AnimatePresence>
   </span>;
-}
-
-function Chips({selected,onToggle}){
-  return <div className="flex flex-wrap gap-2" role="group" aria-label="Categorias">
-    {Object.entries(CATS).map(([k,c])=>{
-      const on=selected.includes(k);
-      return <motion.button type="button" key={k} whileTap={{scale:.92}} aria-pressed={on} onClick={()=>onToggle(k)}
-        className={'flex items-center gap-1.5 px-3 py-1.5 rounded-full border text-sm '+(on?'border-amb bg-amb text-[#111113] font-semibold':'border-line bg-card text-mute')}>
-        {on&&<Check size={14}/>}{c.label} <span className="font-mono text-xs">+{c.duks}</span>
-      </motion.button>;
-    })}
-  </div>;
 }
 
 export default function Loader({userId,onLogout}){
@@ -142,42 +112,39 @@ function App({userId,onLogout,storageKey,initial}){
   useEffect(()=>{document.documentElement.classList.toggle('dark',dark)},[dark]);
   const toggleTheme=()=>{play('toggle');setDark(!dark);try{localStorage.setItem('toduks:theme',dark?'light':'dark')}catch(e){}};
 
-  const [picked,setPicked]=useState(null); // null = segue a detecção automática
+  const [picked,setPicked]=useState(null);
+  const [priority,setPriority]=useState(1);
+  const [deadline,setDeadline]=useState('');
+  const cats=allCats(data.cats);
+  const bonus=bonusActive(log,today);
   const [editing,setEditing]=useState(null);
-  const selected=picked??detect(title);
+  const selected=(picked??detect(title,cats)).filter(k=>cats[k]);
   const addTask=()=>{
     if(!title.trim()||!selected.length)return;
-    setData(d=>({...d,tasks:[{id:uid(),title:title.trim(),cats:selected,repeat,done:false},...d.tasks]}));
+    setData(d=>({...d,tasks:[{id:uid(),title:title.trim(),cats:selected,repeat,done:false,priority,deadline:repeat.length?'':deadline,remind:'',desc:'',subs:[]},...d.tasks]}));
     setTitle('');
     setPicked(null);
     setRepeat([]);
+    setPriority(1);
+    setDeadline('');
     play('add');
   };
-  // Saldo pode ficar negativo ao desmarcar algo já gasto: zerar permitiria farmar duks.
   const toggle=(id,e)=>{
     const done=isDone(tasks.find(x=>x.id===id),today);
     play(done?'undo':'done');
     if(!done){
       const b=e.currentTarget.getBoundingClientRect();
       party({particleCount:40,spread:60,startVelocity:25,origin:{x:(b.x+b.width/2)/innerWidth,y:(b.y+b.height/2)/innerHeight}});
-    }setData(d=>{
-    const t=d.tasks.find(x=>x.id===id), was=isDone(t,today);
-    // o registro do dia alimenta o mapa; desmarcar retira do dia em que foi concluída
-    const day=was?t.doneOn:today, log={...d.log};
-    if(day)log[day]=Math.max(0,(log[day]||0)+(was?-1:1));
-    return {...d,log,balance:d.balance+(was?-1:1)*worth(t.cats),
-      tasks:d.tasks.map(x=>x.id===id?{...x,done:!was,doneOn:was?null:today}:x)};
-  })};
-  // Ajustar uma tarefa já concluída corrige o saldo pela diferença
+    }
+    setData(d=>toggleTask(d,id,today));
+  };
   const changeCat=(id,k)=>{play('toggle');setData(d=>{
-    const t=d.tasks.find(x=>x.id===id), cats=flip(t.cats,k);
-    if(!cats.length)return d;
-    return {...d,balance:d.balance+(isDone(t,today)?worth(cats)-worth(t.cats):0),tasks:d.tasks.map(x=>x.id===id?{...x,cats}:x)};
+    const t=d.tasks.find(x=>x.id===id);
+    return setTaskCats(d,id,flip(t.cats,k),today);
   })};
   const changeRepeat=(id,value)=>setData(d=>({...d,tasks:d.tasks.map(x=>x.id===id?{...x,done:isDone(x,today),repeat:value}:x)}));
   const patchTask=(id,p)=>setData(d=>({...d,tasks:d.tasks.map(x=>x.id===id?{...x,...p}:x)}));
 
-  // Envia ao servidor a lista completa: apagar ou concluir remove o lembrete
   const reminders=JSON.stringify(tasks.filter(t=>t.remind&&(t.repeat?.length||!t.done))
     .map(t=>({id:t.id,title:t.title.slice(0,300),desc:t.desc??'',date:t.remind,repeat:t.repeat??[]})));
   const [offline,setOffline]=useState(false);
@@ -204,7 +171,7 @@ function App({userId,onLogout,storageKey,initial}){
   const redeem=id=>{play('redeem');party({particleCount:180,spread:100,origin:{y:.7}});setData(d=>{
     const r=d.rewards.find(x=>x.id===id);
     if(!r||r.redeemed||d.balance<toDuks(r.price))return d;
-    return {...d,balance:d.balance-toDuks(r.price),rewards:d.rewards.map(x=>x.id===id?{...x,redeemed:true}:x)};
+    return {...move(d,-toDuks(r.price),'Resgate: '+r.name),rewards:d.rewards.map(x=>x.id===id?{...x,redeemed:true}:x)};
   })};
   const addReward=async e=>{
     e.preventDefault();
@@ -217,7 +184,7 @@ function App({userId,onLogout,storageKey,initial}){
   };
 
   const list=tasks.map(t=>({...t,done:isDone(t,today),due:isDue(t,today)}));
-  const shown=list.filter(t=>filter==='Todas'||(filter==='Concluídas'?t.done:!t.done&&t.due));
+  const shown=sortTasks(list.filter(t=>filter==='Todas'||(filter==='Concluídas'?t.done:!t.done&&t.due)));
   const open=rewards.filter(r=>!r.redeemed), got=rewards.filter(r=>r.redeemed);
 
   return <MotionConfig reducedMotion="user"><div className="max-w-2xl mx-auto px-4">
@@ -243,8 +210,8 @@ function App({userId,onLogout,storageKey,initial}){
 
     <div className="mt-6"><Streak log={log} today={today}/></div>
 
-    <nav className={box+' grid grid-cols-2 gap-1 p-1 mt-6'}>
-      {[['tarefas','Tarefas'],['loja','Loja']].map(([id,label])=>
+    <nav className={box+' grid grid-cols-4 gap-1 p-1 mt-6 text-sm sm:text-base'}>
+      {[['tarefas','Tarefas'],['loja','Loja'],['historico','Histórico'],['ajustes','Ajustes']].map(([id,label])=>
         <button key={id} onClick={()=>{if(view!==id){play('toggle');setView(id)}}} aria-current={view===id?'page':undefined} className="relative py-2 rounded-lg font-display font-semibold">
           {view===id&&<motion.span layoutId="tab" className="absolute inset-0 rounded-lg bg-line" transition={{type:'spring',stiffness:500,damping:35}}/>}
           <span className="relative">{label}</span>
@@ -253,7 +220,7 @@ function App({userId,onLogout,storageKey,initial}){
 
     <main className="py-6 overflow-x-clip">
       <AnimatePresence mode="wait" initial={false}>
-      <motion.div key={view} initial={{opacity:0,x:view==='loja'?32:-32}} animate={{opacity:1,x:0}} exit={{opacity:0,x:view==='loja'?-32:32}} transition={{duration:.18}}>
+      <motion.div key={view} initial={{opacity:0,y:12}} animate={{opacity:1,y:0}} exit={{opacity:0,y:-12}} transition={{duration:.18}}>
       {view==='tarefas'?
       <section className="space-y-4 min-w-0">
         <h2 className="font-display text-xl font-bold">Tarefas</h2>
@@ -263,36 +230,26 @@ function App({userId,onLogout,storageKey,initial}){
         </form>
         {title.trim()&&<div className="space-y-2">
           <RepeatPicker value={repeat} onChange={setRepeat}/>
-          <Chips selected={selected} onToggle={k=>setPicked(flip(selected,k))}/>
-          <p className="text-sm text-mute">{selected.length?<>Vale <span className="font-mono text-amb">+{num(worth(selected))} duks</span>{selected.length>1&&' (maior categoria)'}</>:'Escolha pelo menos uma categoria.'}</p>
+          <Planning priority={priority} deadline={deadline} showDeadline={!repeat.length} onPriority={setPriority} onDeadline={setDeadline}/>
+          <Chips cats={cats} selected={selected} onToggle={k=>setPicked(flip(selected,k))}/>
+          <p className="text-sm text-mute">{selected.length?<>Vale <span className="font-mono text-amb">+{num(boost(worth(selected,cats),bonus))} duks</span>{selected.length>1&&' (maior categoria)'}</>:'Escolha pelo menos uma categoria.'}</p>
         </div>}
+        {bonus&&<p className="text-sm text-amb">Bônus de sequência ativo: +10% duks</p>}
         <div className="flex gap-1 text-sm">
           {['Todas','Pendentes','Concluídas'].map(f=><button key={f} onClick={()=>setFilter(f)} aria-pressed={filter===f} className={'px-3 py-1.5 rounded-lg '+(filter===f?'bg-line':'text-mute')}>{f}</button>)}
         </div>
         <ul className="space-y-2">
           <AnimatePresence initial={false}>
-          {shown.map(t=><motion.li key={t.id} {...card} className={box+' flex items-center gap-3 px-4 py-3'}>
-            <button role="checkbox" aria-checked={t.done} aria-label={t.title} onClick={e=>toggle(t.id,e)} disabled={!t.due} className={'disabled:opacity-30 disabled:cursor-not-allowed w-6 h-6 shrink-0 rounded-md border grid place-items-center '+(t.done?'bg-amb border-amb text-[#111113]':'border-mute')}>{t.done&&<motion.span initial={{scale:0,rotate:-90}} animate={{scale:1,rotate:0}}><Check size={16}/></motion.span>}</button>
-            <div className="flex-1 min-w-0">
-              <p className={'break-words '+(t.done?'line-through text-mute':'')}>{t.title}</p>
-              <button onClick={()=>setEditing(editing===t.id?null:t.id)} aria-expanded={editing===t.id} aria-label={'Ajustar categorias de '+t.title} className="text-xs text-mute underline decoration-dotted underline-offset-4 hover:text-fg">{t.cats.map(k=>CATS[k].label).join(', ')}{t.repeat?.length>0&&' | '+repeatLabel(t.repeat)}{' | Detalhes'}</button>
-              {t.desc&&<p className="text-sm text-mute whitespace-pre-wrap break-words mt-1">{t.desc}</p>}
-              {t.remind&&<p className="text-xs text-amb mt-1">Lembrete {t.repeat?.length?'a partir de':'em'} {t.remind.split('-').reverse().join('/')}{offline&&' (servidor de e-mail desligado)'}</p>}
-              {editing===t.id&&<motion.div initial={{opacity:0,height:0}} animate={{opacity:1,height:'auto'}} className="overflow-hidden"><div className="pt-2 space-y-2">
-                <textarea value={t.desc??''} onChange={e=>patchTask(t.id,{desc:e.target.value})} maxLength={2000} rows={3} placeholder="Descrição" aria-label="Descrição" className="w-full bg-bg border border-line rounded-lg p-2 text-sm"/>
-                <label className="flex flex-wrap items-center gap-2 text-xs text-mute">Lembrar por e-mail em
-                  <input type="date" min={today} value={t.remind??''} onChange={e=>patchTask(t.id,{remind:e.target.value})} className="bg-bg border border-line rounded-lg px-2 py-1 text-fg"/>
-                </label>
-              </div><div className="pt-2"><Chips selected={t.cats} onToggle={k=>changeCat(t.id,k)}/><div className="pt-2"><RepeatPicker value={t.repeat??[]} onChange={v=>changeRepeat(t.id,v)}/></div></div></motion.div>}
-            </div>
-            <span className={'font-mono text-sm '+(t.done?'text-mute':'text-amb')}>+{num(worth(t.cats))}</span>
-            <Del name={t.title} onClick={()=>remove('tasks',t.id)}/>
-          </motion.li>)}
+          {shown.map(t=><Task key={t.id} t={t} cats={cats} today={today} offline={offline}
+            value={t.done?t.earned??worth(t.cats,cats):boost(worth(t.cats,cats),bonus)}
+            open={editing===t.id} onOpen={()=>setEditing(editing===t.id?null:t.id)}
+            onToggle={e=>toggle(t.id,e)} onRemove={()=>remove('tasks',t.id)}
+            onPatch={p=>patchTask(t.id,p)} onCats={k=>changeCat(t.id,k)} onRepeat={v=>changeRepeat(t.id,v)}/>)}
           </AnimatePresence>
           {!shown.length&&<li className="text-sm text-mute py-6 text-center">Nenhuma tarefa neste filtro.</li>}
         </ul>
       </section>
-      :
+      :view==='loja'?
       <section className="space-y-4 min-w-0">
         <h2 className="font-display text-xl font-bold">Loja de recompensas</h2>
         <form onSubmit={addReward} className={box+' flex gap-2 p-1.5 pl-4 focus-within:!border-amb'}>
@@ -334,7 +291,8 @@ function App({userId,onLogout,storageKey,initial}){
           <h3 className="mb-1">Resgatados</h3>
           {got.map(r=><div key={r.id} className="flex items-center gap-2"><Check size={14}/><span className="flex-1">{r.name}</span><span className="font-mono">-{num(toDuks(r.price))}</span><Del name={r.name} onClick={()=>remove('rewards',r.id)}/></div>)}
         </div>}
-      </section>}
+      </section>
+      :view==='historico'?<History history={data.history}/>:<Settings data={data} setData={setData}/>}
       </motion.div>
       </AnimatePresence>
     </main>

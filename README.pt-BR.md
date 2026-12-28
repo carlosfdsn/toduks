@@ -7,6 +7,11 @@ To-Do gamificado: concluir tarefas rende duks, que viram recompensas (R$ 1,00 = 
 ## Funcionalidades
 - Tarefas com categorias, recorrência e sequência de dias
 - Loja de recompensas
+- Vencimento, prioridade e subtarefas
+- Categorias personalizadas
+- Histórico de duks e bônus de +10% após 7 dias seguidos
+- PWA instalável que abre offline
+- Exportar e importar em JSON
 - Login e recuperação de senha com Supabase
 - Sincronização na nuvem, com cópia no navegador
 - Lembretes por e-mail com FastAPI
@@ -41,5 +46,6 @@ O lembrete vai para o e-mail da conta logada. `SMTP_USER` é só o remetente. Os
 
 ## Onde mexer
 Em `src/App.jsx`:
-- `CATS`: categorias, valores e palavras-chave
 - `fetchPrice`: espaço reservado para uma futura API de preços
+
+As categorias padrão ficam em `DEFAULT_CATS` (`src/data.js`).

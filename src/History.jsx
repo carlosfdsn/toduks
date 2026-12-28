@@ -1,0 +1,21 @@
+import { box, num } from './ui.jsx';
+
+export default function History({ history }) {
+  return (
+    <section className="space-y-4 min-w-0">
+      <h2 className="font-display text-xl font-bold">Histórico de duks</h2>
+      <ul className="space-y-2">
+        {history.map((h) => (
+          <li key={h.id} className={box + ' flex items-center gap-3 px-4 py-3'}>
+            <div className="flex-1 min-w-0">
+              <p className="break-words">{h.label}</p>
+              <p className="text-xs text-mute">{new Date(h.at).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}</p>
+            </div>
+            <span className={'font-mono text-sm ' + (h.amount > 0 ? 'text-amb' : 'text-mute')}>{h.amount > 0 ? '+' : ''}{num(h.amount)}</span>
+          </li>
+        ))}
+        {!history.length && <li className="text-sm text-mute py-6 text-center">Nenhuma movimentação ainda.</li>}
+      </ul>
+    </section>
+  );
+}

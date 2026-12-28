@@ -1,10 +1,4 @@
-// Datas no fuso local (toISOString usaria UTC e viraria o dia às 21h no Brasil)
-export const dayKey = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-const toDate = (key) => new Date(key + 'T12:00');
-const shift = (key, n) => { const d = toDate(key); d.setDate(d.getDate() + n); return dayKey(d); };
-
-export const isDone = (t, today) => (t.repeat?.length ? t.doneOn === today : t.done);
-export const isDue = (t, today) => !t.repeat?.length || t.repeat.includes(toDate(today).getDay()) || t.doneOn === today;
+import { dayKey, toDate, shift, streakOf } from './data.js';
 
 const DAYS = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
 export const repeatLabel = (r) => (r.length === 7 ? 'Todo dia' : r.map((d) => DAYS[d]).join(', '));
@@ -24,9 +18,7 @@ export function RepeatPicker({ value, onChange }) {
 }
 
 function stats(log, today) {
-  // hoje ainda sem tarefa não quebra a sequência
-  let current = 0;
-  for (let k = log[today] ? today : shift(today, -1); log[k]; k = shift(k, -1)) current++;
+  const current = streakOf(log, today);
   let best = 0, run = 0, prev;
   for (const k of Object.keys(log).filter((k) => log[k] > 0).sort()) {
     run = prev && shift(prev, 1) === k ? run + 1 : 1;
