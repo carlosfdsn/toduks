@@ -7,6 +7,8 @@ export const input = 'min-w-0 bg-transparent focus-visible:!outline-none text-[1
 export const field = 'bg-bg border border-line rounded-lg px-2 py-1 text-fg';
 export const primary = 'rounded-lg bg-amb text-[#111113] font-medium disabled:opacity-30 disabled:cursor-not-allowed';
 export const num = (n) => n.toLocaleString('pt-BR');
+// Moeda do app. O alt faz o leitor de tela falar "duks" depois do valor.
+export const Duk = ({ className = 'w-4 h-4' }) => <img src="/duk.svg" alt="duks" title="duks" className={'inline-block shrink-0 align-[-0.15em] ' + className} />;
 export const brDate = (k) => k.split('-').reverse().join('/');
 export const Del = ({ onClick, name }) => <button type="button" onClick={onClick} aria-label={'Remover ' + name} className="p-1.5 rounded-md text-mute hover:text-fg"><Trash2 size={16} /></button>;
 export const card = { layout: true, initial: { opacity: 0, y: -12, scale: .96 }, animate: { opacity: 1, y: 0, scale: 1 }, exit: { opacity: 0, x: 60, transition: { duration: .2 } }, transition: { type: 'spring', stiffness: 400, damping: 30 } };
@@ -19,7 +21,7 @@ export function Chips({ cats, selected, onToggle }) {
         return (
           <motion.button type="button" key={k} whileTap={{ scale: .92 }} aria-pressed={on} onClick={() => onToggle(k)}
             className={'flex items-center gap-1.5 px-3 py-1.5 rounded-full border text-sm ' + (on ? 'border-amb bg-amb text-[#111113] font-semibold' : 'border-line bg-card text-mute')}>
-            {on && <Check size={14} />}{c.label} <span className="font-mono text-xs">+{c.duks}</span>
+            {on && <Check size={14} />}{c.label} <span className="inline-flex items-center gap-1 font-mono text-xs">+{c.duks}<Duk className="w-3.5 h-3.5" /></span>
           </motion.button>
         );
       })}

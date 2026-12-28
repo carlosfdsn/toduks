@@ -1,4 +1,4 @@
-import { box, num } from './ui.jsx';
+import { box, num, Duk } from './ui.jsx';
 
 export default function History({ history }) {
   return (
@@ -11,7 +11,7 @@ export default function History({ history }) {
               <p className="break-words">{h.label}</p>
               <p className="text-xs text-mute">{new Date(h.at).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}</p>
             </div>
-            <span className={'font-mono text-sm ' + (h.amount > 0 ? 'text-amb' : 'text-mute')}>{h.amount > 0 ? '+' : ''}{num(h.amount)}</span>
+            <span className={'font-mono text-sm ' + (h.amount > 0 ? 'text-amb' : 'text-mute')}>{h.amount > 0 ? '+' : ''}{num(h.amount)} <Duk /></span>
           </li>
         ))}
         {!history.length && <li className="text-sm text-mute py-6 text-center">Nenhuma movimentação ainda.</li>}

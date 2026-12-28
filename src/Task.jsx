@@ -3,7 +3,7 @@ import { motion } from 'framer-motion';
 import { Check, Plus, Pencil, X, AlignLeft, ListChecks, Tag, Repeat, Flag, CalendarDays, Bell } from 'lucide-react';
 import { RepeatPicker, repeatLabel } from './Streak.jsx';
 import { isSubDone, uid, PRIORITIES } from './data.js';
-import { box, field, num, brDate, card, Del, Chips, Planning, Section, primary } from './ui.jsx';
+import { box, field, num, Duk, brDate, card, Del, Chips, Planning, Section, primary } from './ui.jsx';
 
 const iconButton = 'p-2 rounded-lg text-mute hover:text-fg hover:bg-line shrink-0';
 
@@ -107,7 +107,7 @@ export default function Task({ t, value, open, onOpen, onClose, onToggle, onRemo
         {t.done && <motion.span initial={{ scale: 0, rotate: -90 }} animate={{ scale: 1, rotate: 0 }}><Check size={16} /></motion.span>}
       </button>
       <button type="button" onClick={onOpen} aria-haspopup="dialog" className={'flex-1 min-w-0 self-stretch text-left break-words ' + (t.done ? 'line-through text-mute' : '')}>{t.title}</button>
-      <span className={'font-mono text-sm ' + (t.done ? 'text-mute' : 'text-amb')}>+{num(value)}</span>
+      <span className={'font-mono text-sm ' + (t.done ? 'text-mute' : 'text-amb')}>+{num(value)} <Duk /></span>
       <Del name={t.title} onClick={onRemove} />
       {open && <TaskModal t={t} onClose={onClose} {...modal} />}
     </motion.li>

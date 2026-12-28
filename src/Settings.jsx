@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { User, Palette, SlidersHorizontal, Tag, Database, Info, Sun, Moon, Monitor, Check } from 'lucide-react';
 import { dayKey, normalize, removeCat, uid, DEFAULT_CATS, EMPTY, PRIORITIES } from './data.js';
 import { ACCENTS, DEFAULTS } from './prefs.js';
-import { box, textField, primary, secondary, danger, Del, Panel, Toggle } from './ui.jsx';
+import { box, textField, primary, secondary, danger, Del, Panel, Toggle, Duk } from './ui.jsx';
 import Profile from './Profile.jsx';
 
 const SECTIONS = [['perfil', 'Perfil', User], ['aparencia', 'Aparência', Palette], ['preferencias', 'Preferências', SlidersHorizontal], ['categorias', 'Categorias', Tag], ['dados', 'Dados', Database], ['sobre', 'Sobre', Info]];
@@ -84,7 +84,7 @@ function Categories({ data, setData }) {
         {Object.entries({ ...DEFAULT_CATS, ...data.cats }).map(([k, c]) => (
           <li key={k} className={box + ' flex items-center gap-3 px-4 py-2'}>
             <span className="flex-1 min-w-0 break-words">{c.label}</span>
-            <span className="font-mono text-sm text-amb">+{c.duks}</span>
+            <span className="font-mono text-sm text-amb">+{c.duks} <Duk /></span>
             {data.cats[k] ? <Del name={c.label} onClick={() => setData((d) => removeCat(d, k))} /> : <span className="text-xs text-mute">padrão</span>}
           </li>
         ))}
@@ -171,7 +171,7 @@ export default function Settings({ data, setData, prefs, setPref, account }) {
           {section === 'categorias' && <Categories data={data} setData={setData} />}
           {section === 'dados' && <DataSection data={data} setData={setData} />}
           {section === 'sobre' && <Panel title="Toduks" description="To-Do gamificado: concluir tarefas rende duks, que viram recompensas.">
-            <p className="text-sm">R$ 1,00 = 1.000 duks. A partir do 7º dia seguido, cada tarefa vale 10% a mais.</p>
+            <p className="text-sm">R$ 1,00 = 1.000 <Duk />. A partir do 7º dia seguido, cada tarefa vale 10% a mais.</p>
             <a href="https://github.com/carlosfdsn/toduks" target="_blank" rel="noreferrer" className="text-sm text-amb underline underline-offset-4">Código no GitHub</a>
           </Panel>}
         </div>

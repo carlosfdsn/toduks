@@ -1,12 +1,12 @@
 import { useState, useEffect, useRef } from 'react';
-import { Tag, Repeat, Sun, Moon, Plus, Check, Coins, Settings as Gear } from 'lucide-react';
+import { Tag, Repeat, Sun, Moon, Plus, Check, Settings as Gear } from 'lucide-react';
 import { motion, AnimatePresence, MotionConfig, animate, useReducedMotion } from 'framer-motion';
 import confetti from 'canvas-confetti';
 import { supabase } from './supabase.js';
 import { useInitialData, useCloudSave } from './cloud.js';
 import { Streak, RepeatPicker } from './Streak.jsx';
 import { dayKey, isDone, isDue, uid, allCats, detect, worth, boost, bonusActive, toggleTask, setTaskCats, sortTasks, move } from './data.js';
-import { box, input, primary, num, card, Del, Chips, Planning, Section } from './ui.jsx';
+import { box, input, primary, num, Duk, card, Del, Chips, Planning, Section } from './ui.jsx';
 import Task from './Task.jsx';
 import History from './History.jsx';
 import Settings from './Settings.jsx';
@@ -199,9 +199,8 @@ function App({userId,onLogout,storageKey,initial}){
       <h1 className="flex items-center gap-2 font-display text-3xl font-bold tracking-tight"><img src="/logo.svg" alt="" className="h-10 w-auto"/><span className="sr-only sm:not-sr-only">Toduks</span></h1>
       <div className="flex items-center gap-2">
         <div className={box+' h-11 px-3 flex items-center gap-2'} aria-live="polite">
-          <Coins size={18} className="text-amb"/>
+          <Duk className="w-6 h-6"/>
           <Balance value={balance}/>
-          <span className="text-xs text-mute">duks</span>
         </div>
         <button onClick={toggleTheme} aria-label={dark?'Ativar modo claro':'Ativar modo escuro'} className={box+' h-11 w-11 grid place-items-center'}>
           {dark?<Sun size={18}/>:<Moon size={18}/>}
@@ -237,7 +236,7 @@ function App({userId,onLogout,storageKey,initial}){
           <Section icon={Tag} title="Categorias"><Chips cats={cats} selected={selected} onToggle={k=>setPicked(flip(selected,k))}/></Section>
           <Section icon={Repeat} title="Repetir"><RepeatPicker value={repeat} onChange={setRepeat}/></Section>
           <div className="flex items-center justify-between gap-3 border-t border-line pt-4">
-            <p className="text-sm text-mute">{selected.length?<>Vale <span className="font-mono text-amb">+{num(boost(worth(selected,cats),bonus))} duks</span>{selected.length>1&&' (maior categoria)'}</>:'Escolha pelo menos uma categoria.'}</p>
+            <p className="text-sm text-mute">{selected.length?<>Vale <span className="font-mono text-amb">+{num(boost(worth(selected,cats),bonus))} <Duk/></span>{selected.length>1&&' (maior categoria)'}</>:'Escolha pelo menos uma categoria.'}</p>
             <button type="button" onClick={addTask} disabled={!selected.length} className={primary+' px-4 py-2 text-sm shrink-0'}>Adicionar</button>
           </div>
         </div>}
@@ -278,7 +277,7 @@ function App({userId,onLogout,storageKey,initial}){
                     className="w-24 bg-transparent border-b border-dashed border-line focus:border-amb outline-none"/></label>
                 </div>
                 <div className="flex items-center gap-1">
-                  <span className="font-mono font-bold">{num(cost)}</span><span className="text-xs text-mute">duks</span>
+                  <span className="font-mono font-bold">{num(cost)}</span><Duk/>
                   <Del name={r.name} onClick={()=>remove('rewards',r.id)}/>
                 </div>
               </div>
@@ -286,7 +285,7 @@ function App({userId,onLogout,storageKey,initial}){
                 <motion.div className="h-full bg-amb" initial={{width:0}} animate={{width:pct+'%'}} transition={{type:'spring',stiffness:80,damping:18}}/>
               </div>
               <div className="flex items-center justify-between gap-3">
-                <span className="text-xs text-mute">{balance>=cost?'Pronto para resgatar':<span>Faltam <span className="font-mono">{num(cost-balance)}</span> duks</span>}</span>
+                <span className="text-xs text-mute">{balance>=cost?'Pronto para resgatar':<span>Faltam <span className="font-mono">{num(cost-balance)}</span> <Duk className="w-3.5 h-3.5"/></span>}</span>
                 <button onClick={()=>redeem(r.id)} disabled={balance<cost} className={primary+' px-4 py-1.5 text-sm'}>Resgatar</button>
               </div>
             </motion.li>;
@@ -296,7 +295,7 @@ function App({userId,onLogout,storageKey,initial}){
         </ul>
         {!!got.length&&<div className="text-sm text-mute">
           <h3 className="mb-1">Resgatados</h3>
-          {got.map(r=><div key={r.id} className="flex items-center gap-2"><Check size={14}/><span className="flex-1">{r.name}</span><span className="font-mono">-{num(toDuks(r.price))}</span><Del name={r.name} onClick={()=>remove('rewards',r.id)}/></div>)}
+          {got.map(r=><div key={r.id} className="flex items-center gap-2"><Check size={14}/><span className="flex-1">{r.name}</span><span className="font-mono">-{num(toDuks(r.price))} <Duk className="w-3.5 h-3.5"/></span><Del name={r.name} onClick={()=>remove('rewards',r.id)}/></div>)}
         </div>}
       </section>
       :view==='historico'?<History history={data.history}/>:<Settings data={data} setData={setData} prefs={prefs} setPref={setPref} account={{userId,storageKey,onLogout,unsaved,hasReminders:reminders!=='[]'}}/>}
