@@ -62,7 +62,7 @@ The app does not impose a particular reward or routine. You decide what matters 
 1. Create a task and choose one or more categories. Toduks suggests categories using keywords in the title.
 2. Set a priority and optionally a due date, time, reminder, recurrence, description and subtasks.
 3. Complete the task to earn duks. The balance, history and streak are updated.
-4. Create a reward in the store by naming something you want and entering its value in Brazilian reais (BRL).
+4. Create a reward in the store by naming something you want, choosing a category and entering its value in Brazilian reais (BRL) or directly in duks.
 5. Accumulate enough duks to redeem the reward inside the app.
 
 ### Duks economy
@@ -138,9 +138,9 @@ You still decide whether and when to obtain the real-world reward.
 ### Gamification and consistency
 
 - Live reward preview based on priority and category.
-- Duks balance and a configurable reward store.
-- Progress toward rewards and redemption history.
-- Streak calendar showing recent activity, current streak and best streak.
+- Responsive reward store with 11 categories (including food, hobbies, electronics, entertainment and education), distinct icons and automatic category suggestions. Create, edit, search, filter and sort personal rewards.
+- Prices in BRL or directly in duks, progress toward rewards, redeemed inventory and recent redemption history.
+- GitHub-style six-month activity heatmap, current streak and best streak, above the calendar in the left sidebar on desktop. The sidebar stacks on mobile and the store uses a full-width layout.
 - Optional completion sounds, animations and confetti.
 - 12 permanent achievements with bronze, silver and gold medals, criteria, progress, unlock dates and visual celebration. They do not change the duks balance.
 
@@ -214,6 +214,8 @@ Reminder settings are stored in synchronized tasks. Each device schedules its ow
 toduks/
 ├── src/
 │   ├── App.jsx           Main task and reward screens
+│   ├── Shop.jsx          Categorized rewards and inventory
+│   ├── shopRules.js      Reward categories, prices and filters
 │   ├── Auth.jsx          Authentication and password recovery
 │   ├── Task.jsx          Task cards, task editor and subtasks
 │   ├── Calendar.jsx      Calendar and agenda
@@ -368,7 +370,7 @@ npm test
 npm run build
 ```
 
-The Node test suite covers subtask CRUD, recurrence, automatic/manual ordering, time-field normalization, priority rewards, streak bonuses, balance reversals and legacy data compatibility.
+The Node test suite covers subtask CRUD, recurrence, automatic/manual ordering, time-field normalization, priority rewards, streak bonuses, balance reversals, reward store categorization, pricing, redemption safeguards and legacy data compatibility.
 
 ### Reminder testing
 

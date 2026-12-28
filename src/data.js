@@ -1,3 +1,4 @@
+import { normalizeReward, rewardCost } from './shopRules.js';
 import { completedOn, completionDates, recurringOccurrence, recurrenceStart, scheduleFields, validDay } from './schedule.js';
 import { normalizeProjects, projectLink, normalizeAchievements } from './productivity.js';
 import { reminderMode, reminderOffset, reminderUnit } from './reminderRules.js';
@@ -52,6 +53,12 @@ export const bonusActive = (log, today) => streakOf({ ...log, [today]: (log[toda
 
 const record = (history, amount, label) => (amount ? [{ id: uid(), at: Date.now(), amount, label }, ...history].slice(0, 200) : history);
 export const move = (d, amount, label) => ({ ...d, balance: d.balance + amount, history: record(d.history, amount, label) });
+export function redeemReward(d,id,at=Date.now()) {
+  const r=d.rewards.find(x=>x.id===id);
+  const cost=rewardCost(r?.price);
+  if(!r||r.redeemed||!cost||d.balance<cost)return d;
+  return {...move(d,-cost,'Resgate: '+r.name),rewards:d.rewards.map(x=>x.id===id?{...x,redeemed:true,redeemedAt:at,redeemedCost:cost}:x)};
+}
 const replace = (tasks, id, patch) => tasks.map((t) => (t.id === id ? { ...t, ...patch } : t));
 
 // Subtasks only affect the parent checklist, never its duks or completion.
@@ -169,7 +176,7 @@ export function normalize(d) {
       const ids = d.taskOrder?.[name];
       return Array.isArray(ids) ? [[name, [...new Set(ids.filter((id) => taskIds.has(id)))]]] : [];
     })),
-    rewards: list(d.rewards).filter((r) => str(r.id) && str(r.name) && Number.isFinite(r.price) && r.price > 0),
+    rewards: list(d.rewards).map(normalizeReward).filter(Boolean),
     cats: custom,
     history: list(d.history).filter((h) => str(h.id) && Number.isFinite(h.at) && Number.isFinite(h.amount) && typeof h.label === 'string').slice(0, 200),
   };

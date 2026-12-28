@@ -62,7 +62,7 @@ O aplicativo não impõe uma recompensa ou rotina específica. Você decide o qu
 1. Crie uma tarefa e escolha uma ou mais categorias. O Toduks sugere categorias por palavras-chave do título.
 2. Defina a prioridade e, opcionalmente, prazo, horário, lembrete, recorrência, descrição e subtarefas.
 3. Conclua a tarefa para ganhar duks. O saldo, o histórico e a sequência são atualizados.
-4. Crie uma recompensa na loja, informando o nome de algo que deseja conquistar e seu valor em reais (BRL).
+4. Crie uma recompensa na loja, informando o nome de algo que deseja conquistar, a categoria e seu valor em reais (BRL) ou diretamente em duks.
 5. Acumule duks suficientes e resgate a recompensa dentro do aplicativo.
 
 ### Economia dos duks
@@ -138,9 +138,9 @@ Você continua decidindo se e quando adquirir a recompensa no mundo real.
 ### Gamificação e consistência
 
 - Prévia dinâmica do valor da tarefa de acordo com a categoria e a prioridade.
-- Saldo de duks e loja de recompensas configuráveis.
-- Progresso para conquistar recompensas e histórico de resgates.
-- Calendário de atividade, sequência atual e maior sequência.
+- Loja de recompensas responsiva com 11 categorias (alimentação, hobbies, eletrônicos, entretenimento, educação e outras), ícones próprios e sugestões automáticas. Crie, edite, busque, filtre e ordene recompensas pessoais.
+- Preços em reais ou diretamente em duks, progresso, inventário de recompensas resgatadas e histórico recente de resgates.
+- Mapa de atividade de seis meses no estilo GitHub, sequência atual e recorde, acima do calendário na coluna esquerda do desktop. No celular, a coluna se adapta em uma pilha; a loja utiliza toda a largura disponível.
 - Sons, animações e confetes opcionais na conclusão de tarefas.
 - 12 conquistas permanentes com medalhas de bronze, prata e ouro, critérios, progresso, data de desbloqueio e aviso visual. Não alteram o saldo de duks.
 
@@ -214,6 +214,8 @@ As configurações de lembretes fazem parte das tarefas sincronizadas. Cada disp
 toduks/
 ├── src/
 │   ├── App.jsx           Telas de tarefas e recompensas
+│   ├── Shop.jsx          Recompensas por categoria e inventário
+│   ├── shopRules.js      Categorias, preços e filtros da loja
 │   ├── Auth.jsx          Autenticação e recuperação de senha
 │   ├── Task.jsx          Cartões, editor de tarefas e subtarefas
 │   ├── Calendar.jsx      Calendário e agenda
@@ -368,7 +370,7 @@ npm test
 npm run build
 ```
 
-A suíte Node cobre CRUD de subtarefas, recorrência, ordenação automática/manual, normalização dos horários, recompensas por prioridade, bônus de sequência, estornos de saldo e compatibilidade com dados antigos.
+A suíte Node cobre CRUD de subtarefas, recorrência, ordenação automática/manual, normalização dos horários, recompensas por prioridade, bônus de sequência, estornos de saldo, categorização, preços e segurança de resgates da loja e compatibilidade com dados antigos.
 
 ### Teste de lembretes
 

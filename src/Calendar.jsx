@@ -13,7 +13,7 @@ const compactButton='grid place-items-center w-7 h-7 shrink-0 rounded-md text-mu
 const storageKey='toduks:calendar-minimized';
 const readMinimized=()=>{try{return localStorage.getItem(storageKey)==='1'}catch{return false}};
 
-export default function Calendar({tasks,projects=[],today,onOpen,onAdd,onProject,onToggle,openRequest=0}) {
+export default function Calendar({tasks,projects=[],today,onOpen,onAdd,onProject,onToggle,openRequest=0,showCompact=true}) {
   const [selected,setSelected]=useState(today),[month,setMonth]=useState(monthStart(today)),[mode,setMode]=useState('month');
   const [minimized,setMinimized]=useState(readMinimized),[agendaOpen,setAgendaOpen]=useState(false);
   const dialog=useRef(null),previousRequest=useRef(openRequest);
@@ -70,7 +70,7 @@ export default function Calendar({tasks,projects=[],today,onOpen,onAdd,onProject
     {large?list(true):<><button type="button" aria-expanded={agendaOpen} aria-controls={id} onClick={()=>setAgendaOpen(v=>!v)} className="w-full flex items-center justify-between text-[11px] text-mute hover:text-fg pt-1"><span>{tr('Agenda do dia')}</span><ChevronDown size={14} className={'transition-transform '+(agendaOpen?'rotate-180':'')}/></button>{agendaOpen&&<div id={id}>{list(false)}</div>}</>}
   </div>;
   return <>
-    <section className={box+' p-3.5 space-y-2.5'} aria-label={tr('Calendário')}>
+    {showCompact&&<section className={box+' p-3.5 space-y-2.5'} aria-label={tr('Calendário')}>
       <div className="flex items-center justify-between gap-1">
         <h2 className="font-display text-sm font-bold min-w-0">{tr('Calendário')}</h2>
         <div className="flex items-center gap-0.5">
@@ -80,7 +80,7 @@ export default function Calendar({tasks,projects=[],today,onOpen,onAdd,onProject
         </div>
       </div>
       {!minimized&&<>{grid(false)}<div className="border-t border-line pt-3">{daily(false)}</div></>}
-    </section>
+    </section>}
     <dialog ref={dialog} aria-label={tr('Calendário ampliado')} onClick={e=>{if(e.target===dialog.current)dialog.current.close()}} className="m-auto w-[calc(100%-1.5rem)] max-w-3xl max-h-[90dvh] overflow-y-auto rounded-2xl border border-line bg-card text-fg p-4 sm:p-5 shadow-2xl backdrop:bg-black/60 backdrop:backdrop-blur-sm">
       <div className="flex items-center justify-between gap-2 pb-4 border-b border-line mb-4"><h2 className="font-display font-bold text-base flex items-center gap-2"><CalendarDays size={18} className="text-amb"/>{tr('Calendário')}</h2><div className="flex items-center gap-2">{modes()}<button type="button" className={compactButton} onClick={()=>dialog.current.close()} aria-label={tr('Fechar calendário ampliado')}><Minimize2 size={17}/></button></div></div>
       <div className="grid md:grid-cols-[1.25fr_1fr] gap-5">{grid(true)}<div className="border-t md:border-t-0 md:border-l border-line pt-4 md:pt-0 md:pl-5">{daily(true)}</div></div>

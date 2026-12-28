@@ -1,22 +1,24 @@
 import { validNewDate, completionDates, recurrenceStart } from './schedule.js';
-import { t as tr, setLanguage, language } from './i18n.js';
+import { t as tr, setLanguage } from './i18n.js';
 import { useState, useEffect, useRef } from 'react';
 import { flushSync } from 'react-dom';
-import { Tag, Repeat, Sun, Moon, Plus, Check, ArrowUp, ArrowDown, Settings as Gear, CalendarDays, CircleCheck, FolderKanban, Trophy, Store, History as HistoryIcon } from 'lucide-react';
+import { Tag, Repeat, Sun, Moon, Plus, Settings as Gear, CalendarDays, CircleCheck, FolderKanban, Trophy, Store, History as HistoryIcon } from 'lucide-react';
 import { motion, AnimatePresence, MotionConfig, animate, useReducedMotion } from 'framer-motion';
 import confetti from 'canvas-confetti';
 import { useTaskNotifications } from './notifications.js';
 import { reminderConfigured } from './reminderRules.js';
 import { useInitialData, useCloudSave } from './cloud.js';
 import { Streak, RepeatPicker } from './Streak.jsx';
-import { dayKey, timeKey, isDone, isDue, uid, allCats, detect, taskWorth, creditedWorth, bonusActive, toggleTask, setTaskCats, setTaskPriority, groupTasks, changeSubtask, reorderTask, move } from './data.js';
-import { box, input, primary, num, Duk, card, Del, Chips, Planning, Section, ReminderNotice } from './ui.jsx';
+import { dayKey, timeKey, isDone, isDue, uid, allCats, detect, taskWorth, creditedWorth, bonusActive, toggleTask, setTaskCats, setTaskPriority, groupTasks, changeSubtask, reorderTask, redeemReward } from './data.js';
+import { box, input, primary, num, Duk, Chips, Planning, Section, ReminderNotice } from './ui.jsx';
 import Task from './Task.jsx';
 import { useTouchReorder } from './touchReorder.js';
 import History from './History.jsx';
 import Settings from './Settings.jsx';
 import Install from './Install.jsx';
 import Calendar from './Calendar.jsx';
+import Shop from './Shop.jsx';
+import { saveReward, rewardCost } from './shopRules.js';
 import Projects, { ProjectPicker } from './Projects.jsx';
 import QuickTask from './QuickTask.jsx';
 import Achievements, { AchievementToast } from './Achievements.jsx';
@@ -25,19 +27,6 @@ import { loadPrefs, savePrefs, applyAppearance, isDark } from './prefs.js';
 
 const DEFAULT_REMINDER={reminderMode:'none',reminderOffset:30,reminderUnit:'minutes',remind:'',remindTime:''};
 const flip=(list,k)=>list.includes(k)?list.filter(x=>x!==k):[...list,k];
-const parseBRL=s=>{
-  const t=s.replace(/[R$\s]/g,'');
-  const comma=t.lastIndexOf(','), dot=t.lastIndexOf('.');
-  const decimal=comma>=0&&dot>=0?(comma>dot?',':'.'):comma>=0?',':dot>=0&&!/^\d{1,3}(\.\d{3})+$/.test(t)?'.':null;
-  const n=Number(decimal? t.replace(new RegExp(decimal==='.'?',':'\\.','g'),'').replace(decimal,'.') : t.replace(/[,.]/g,''));
-  return Number.isFinite(n)&&n>0?Math.round(n*100)/100:null;
-};
-const toDuks=brl=>Math.round(brl*1000);
-const priceText=value=>value.toFixed(2).replace('.',language()==='en'?'.':',');
-
-// Ponto de integração com a API Python: retornar o preço em reais (number) ou null.
-async function fetchPrice(name){ return null; }
-
 // Sons sintetizados com Web Audio: [frequência, início(s), duração(s)]
 const SOUNDS={
   add:[[520,0,.07],[780,.06,.09]],
@@ -88,7 +77,7 @@ function Balance({value}){
     const run=animate(current.current,value,{duration:reduce?0:.8,onUpdate:v=>{current.current=v;setShown(Math.round(v))}});
     return ()=>run.stop();
   },[value,reduce]);
-  return <span className="relative font-mono font-bold text-lg">
+  return <span className="relative font-mono font-bold text-sm sm:text-base tabular-nums">
     {num(shown)}
     <AnimatePresence>
       {delta&&<motion.span key={delta.key} aria-hidden="true" className="absolute right-0 top-full text-sm text-amb pointer-events-none"
@@ -144,9 +133,6 @@ function App({userId,onLogout,storageKey,initial}){
   },[prefs]);
   const [title,setTitle]=useState('');
   const [filter,setFilter]=useState('Todas');
-  const [item,setItem]=useState('');
-  const [price,setPrice]=useState('');
-  const [sortOrder,setSortOrder]=useState('asc');
   const {balance,tasks,rewards,log}=data;
   const projects=data.projects||[];
   const [activeProject,setActiveProject]=useState('');
@@ -294,21 +280,13 @@ function App({userId,onLogout,storageKey,initial}){
 
   const notifications=useTaskNotifications(tasks,userId,prefs.language,id=>{if(tasks.some(t=>t.id===id))openTask(id)});
   const remove=(list,id)=>{if(prefs.confirmDelete&&!confirm(tr("Remover este item?")))return;play('del');setData(d=>({...d,[list]:d[list].filter(x=>x.id!==id)}))};
-  const patchReward=(id,p)=>setData(d=>({...d,rewards:d.rewards.map(r=>r.id===id?{...r,...p}:r)}));
-  const redeem=id=>{play('redeem');party({particleCount:180,spread:100,origin:{y:.7}});setData(d=>{
-    const r=d.rewards.find(x=>x.id===id);
-    if(!r||r.redeemed||d.balance<toDuks(r.price))return d;
-    return {...move(d,-toDuks(r.price),'Resgate: '+r.name),rewards:d.rewards.map(x=>x.id===id?{...x,redeemed:true}:x)};
-  })};
-  const addReward=async e=>{
-    e.preventDefault();
-    const name=item.trim();
-    const value=parseBRL(price)??await fetchPrice(name);
-    if(!name||!value)return;
-    setData(d=>({...d,rewards:[{id:uid(),name,price:value,redeemed:false},...d.rewards]}));
-    setItem('');setPrice('');
-    play('add');
+  const redeem=id=>{
+    const r=rewards.find(x=>x.id===id);
+    if(!r||r.redeemed||balance<rewardCost(r.price))return;
+    setData(d=>redeemReward(d,id));play('redeem');
+    party({particleCount:180,spread:100,origin:{y:.7}});
   };
+  const upsertReward=r=>{setData(d=>saveReward(d,r));play('add');};
 
   const list=tasks.map(t=>({...t,done:isDone(t,today),due:isDue(t,today)}));
   const shown=list.filter(t=>filter==='Todas'||(filter==='Concluídas'?t.done:!t.done&&t.due));
@@ -319,24 +297,20 @@ function App({userId,onLogout,storageKey,initial}){
     drag={drag} confirmDelete={prefs.confirmDelete} onSubAction={action=>subAction(t.id,action)}
     onPatch={p=>patchTask(t.id,p)} onPriority={p=>changePriority(t.id,p)} onCats={k=>changeCat(t.id,k)} onRepeat={v=>changeRepeat(t.id,v)}/>;
   const renderProjectTasks=items=><ul className="space-y-2">{groupTasks(items,today,{},nowTime).flatMap(([,ts])=>ts.map(t=>renderTask(t)))}</ul>;
-  const open=rewards.filter(r=>!r.redeemed);
-  open.sort((a,b)=>sortOrder==='asc'?a.price-b.price:b.price-a.price);
-  const got=rewards.filter(r=>r.redeemed);
-  const sortLabel=tr(sortOrder==='asc'?'Preço: menor → maior':'Preço: maior → menor');
-
   const tabs=[['tarefas','Tarefas',CircleCheck],['projetos','Projetos',FolderKanban],['conquistas','Conquistas',Trophy],['loja','Loja',Store],['historico','Histórico',HistoryIcon]];
-  const go=id=>{if(view!==id){play('toggle');setEditing(null);setView(id);}};
+  const go=id=>{if(view!==id){play('toggle');setEditing(null);setView(id);window.scrollTo({top:0,behavior:'instant'});}};
+  const shopView=view==='loja';
   const navigation=(mobile=false)=><nav aria-label={tr('Navegação principal')} className={(mobile?'grid grid-cols-5 gap-1 w-full':'flex items-center gap-1')+' rounded-xl bg-card border border-line p-1'}>
-    {tabs.map(([id,label,Icon])=><button key={id} type="button" onClick={()=>go(id)} aria-current={view===id?'page':undefined} className={'flex items-center justify-center gap-1.5 rounded-lg px-2 py-2 font-medium whitespace-nowrap text-[11px] sm:text-xs xl:px-3 '+(view===id?'bg-line text-fg':'text-mute hover:bg-line hover:text-fg')}><Icon size={15} className={(mobile?'hidden min-[480px]:inline-block ':'')+(view===id?'text-amb':'shrink-0')}/><span>{tr(label)}</span></button>)}
+    {tabs.map(([id,label,Icon])=><button key={id} type="button" onClick={()=>go(id)} aria-current={view===id?'page':undefined} className={'flex items-center justify-center gap-1.5 rounded-lg px-1 sm:px-2 py-2 font-medium whitespace-nowrap min-w-0 text-[10px] sm:text-xs xl:px-3 '+(view===id?'bg-line text-fg':'text-mute hover:bg-line hover:text-fg')}><Icon size={15} className={(mobile?'hidden min-[480px]:inline-block ':'')+(view===id?'text-amb':'shrink-0')}/><span className="truncate">{tr(label)}</span></button>)}
   </nav>;
   return <MotionConfig reducedMotion={prefs.motion?'user':'always'}><div className="min-h-[100dvh]">
     <header className="sticky top-0 z-30 bg-bg/95 backdrop-blur border-b border-line">
-      <div className="max-w-[1400px] mx-auto px-3 sm:px-6">
+      <div className="max-w-[1320px] mx-auto px-3 sm:px-6">
         <div className="h-16 flex items-center justify-between gap-2 xl:gap-6">
           <button type="button" onClick={()=>go('tarefas')} aria-label="Toduks" className="flex items-center gap-2 shrink-0 font-display text-xl font-bold tracking-tight"><img src="/logo.svg" alt="" className="h-10 w-auto"/><span className="hidden min-[420px]:inline">Toduks</span></button>
           <div className="hidden lg:block min-w-0">{navigation()}</div>
           <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
-            <button type="button" aria-label={tr("Abrir calendário")} onClick={()=>setCalendarRequest(v=>v+1)} className={box+' h-10 w-10 grid place-items-center lg:hidden'}><CalendarDays size={18}/></button>
+            <button type="button" aria-label={tr("Abrir calendário")} onClick={()=>setCalendarRequest(v=>v+1)} className={box+' h-10 w-9 sm:w-10 grid place-items-center '+(shopView?'':'lg:hidden')}><CalendarDays size={18}/></button>
             <div className={box+' h-10 px-2 sm:px-3 flex items-center gap-1.5 rounded-full border-amb/35'} aria-live="polite"><Duk className="w-5 h-5"/><Balance value={balance}/></div>
             <button onClick={toggleTheme} aria-label={dark?tr("Ativar modo claro"):tr("Ativar modo escuro")} className={box+' h-10 w-10 grid place-items-center'}>{dark?<Sun size={18}/>:<Moon size={18}/>}</button>
             <button onClick={()=>go('ajustes')} aria-label={tr("Configurações")} aria-current={view==='ajustes'?'page':undefined} className={box+' h-10 w-10 grid place-items-center '+(view==='ajustes'?'!border-amb text-amb':'')}><Gear size={18}/></button>
@@ -345,17 +319,15 @@ function App({userId,onLogout,storageKey,initial}){
         <div className="lg:hidden pb-2 overflow-x-auto">{navigation(true)}</div>
       </div>
     </header>
-    <div className="max-w-[1400px] mx-auto px-3 sm:px-6 py-4 lg:py-6 lg:grid lg:grid-cols-[300px_minmax(0,1fr)] xl:grid-cols-[320px_minmax(0,1fr)] lg:gap-6">
+    <div className={'max-w-[1320px] mx-auto px-3 sm:px-6 py-4 lg:py-5 ' +(shopView?'':'lg:grid lg:grid-cols-[292px_minmax(0,1fr)] xl:grid-cols-[308px_minmax(0,1fr)] lg:gap-5 xl:gap-6 items-start')}>
     <div className="min-w-0 lg:order-2">
-    <Install className="mb-3 text-center" />
     {unsaved&&<p role="alert" className="mb-3 text-sm text-amb">{tr("Sem sincronizar com a nuvem. Os dados estão salvos neste navegador.")}</p>}
-    {prefs.streak&&view!=='ajustes'&&<div className="mb-4"><Streak log={log} today={today}/></div>}
-    <main className="pb-6 overflow-x-clip">
+    <main className="pb-4 min-w-0">
       <AnimatePresence mode="wait" initial={false}>
       <motion.div key={view} initial={{opacity:0,y:12}} animate={{opacity:1,y:0}} exit={{opacity:0,y:-12}} transition={{duration:.18}}>
       {view==='tarefas'?
       <section className="space-y-4 min-w-0">
-        <h2 className="font-display text-xl font-bold">{tr("Tarefas")}</h2>
+        <div className="flex items-center justify-between gap-2"><h2 className="font-display text-2xl tracking-tight font-bold">{tr("Tarefas")}</h2><span className="rounded-lg border border-line bg-card text-xs font-medium px-2.5 py-1.5 text-mute">{tasks.filter(t=>isDue(t,today)&&!isDone(t,today)).length} {tr("pendentes")}</span></div>
         <QuickTask today={today} priority={prefs.priority} defaultDate={deadline} projectName={projects.find(p=>p.id===draftProject.projectId)?.title} onAdd={addQuick}/>
         <form onSubmit={e=>{e.preventDefault();addTask()}} className={box+' flex gap-2 p-1.5 pl-4 focus-within:!border-amb'}>
           <input ref={node=>{titleRef.current=node;if(node&&focusDraft.current){node.focus();node.scrollIntoView({block:'nearest'});focusDraft.current=false;}}} className={input+' flex-1'} value={title} onChange={e=>{setTitle(e.target.value);if(!e.target.value)setPicked(null)}} placeholder={tr("O que precisa ser feito?")} aria-label={tr("Nova tarefa")}/>
@@ -401,60 +373,18 @@ function App({userId,onLogout,storageKey,initial}){
         onDelete={id=>setData(d=>removeProject(d,id))} onGoal={saveGoal} onRemoveGoal={(p,g)=>setData(d=>removeGoal(d,p,g))}
         onAddTask={(p,g)=>beginTask(p,g)} renderTasks={renderProjectTasks}/>
       :view==='conquistas'?<Achievements data={data} today={today}/>
-      :view==='loja'?
-      <section className="space-y-4 min-w-0">
-        <div className="flex items-center justify-between gap-3">
-          <h2 className="font-display text-xl font-bold">{tr("Loja de recompensas")}</h2>
-          <button type="button" aria-label={sortLabel} title={sortLabel} aria-pressed={sortOrder==='desc'} onClick={()=>setSortOrder(v=>v==='asc'?'desc':'asc')} className={box+' h-10 w-10 grid place-items-center shrink-0 hover:!border-amb'}>{sortOrder==='asc'?<ArrowUp size={18}/>:<ArrowDown size={18}/>}</button>
-        </div>
-        <form onSubmit={addReward} className={box+' flex gap-2 p-1.5 pl-4 focus-within:!border-amb'}>
-          <input className={input+' flex-1'} value={item} onChange={e=>setItem(e.target.value)} placeholder={tr("O que você quer?")} aria-label={tr("Item desejado")}/>
-          <input className={input+' w-24 font-mono border-l border-line pl-3'} value={price} onChange={e=>setPrice(e.target.value)} inputMode="decimal" placeholder="R$" aria-label={tr("Valor em reais")}/>
-          <button disabled={!item.trim()||!parseBRL(price)} aria-label={tr("Adicionar recompensa")} className={primary+' p-2'}><Plus size={20}/></button>
-        </form>
-        <ul className="space-y-2">
-          <AnimatePresence initial={false}>
-          {open.map(r=>{
-            const cost=toDuks(r.price), pct=Math.max(0,Math.min(100,balance/cost*100));
-            return <motion.li key={r.id} {...card} whileHover={{y:-3}} className={box+' p-4 space-y-3'}>
-              <div className="flex items-start justify-between gap-2">
-                <div className="min-w-0">
-                  <p className="font-medium break-words">{r.name}</p>
-                  <label className="text-sm text-mute font-mono">R$ <input key={r.price} defaultValue={priceText(r.price)} inputMode="decimal" aria-label={tr("Preço de ")+r.name}
-                    onKeyDown={e=>e.key==='Enter'&&e.target.blur()}
-                    onBlur={e=>{const v=parseBRL(e.target.value);v?patchReward(r.id,{price:v}):e.target.value=priceText(r.price)}}
-                    className="w-24 bg-transparent border-b border-dashed border-line focus:border-amb outline-none"/></label>
-                </div>
-                <div className="flex items-center gap-1">
-                  <span className="font-mono font-bold">{num(cost)}</span><Duk/>
-                  <Del name={r.name} onClick={()=>remove('rewards',r.id)}/>
-                </div>
-              </div>
-              <div role="progressbar" aria-label={tr("Progresso de ")+r.name} aria-valuenow={Math.floor(pct)} aria-valuemin={0} aria-valuemax={100} className="h-2 rounded-full bg-line overflow-hidden">
-                <motion.div className="h-full bg-amb" initial={{width:0}} animate={{width:pct+'%'}} transition={{type:'spring',stiffness:80,damping:18}}/>
-              </div>
-              <div className="flex items-center justify-between gap-3">
-                <span className="text-xs text-mute">{balance>=cost?tr("Pronto para resgatar"):<span>{tr("Faltam")} <span className="font-mono">{num(cost-balance)}</span> <Duk className="w-3.5 h-3.5"/></span>}</span>
-                <button onClick={()=>redeem(r.id)} disabled={balance<cost} className={primary+' px-4 py-1.5 text-sm'}>{tr("Resgatar")}</button>
-              </div>
-            </motion.li>;
-          })}
-          </AnimatePresence>
-          {!open.length&&<li className="text-sm text-mute py-6 text-center">{tr("Adicione algo que você quer conquistar.")}</li>}
-        </ul>
-        {!!got.length&&<div className="text-sm text-mute">
-          <h3 className="mb-1">{tr("Resgatados")}</h3>
-          {got.map(r=><div key={r.id} className="flex items-center gap-2"><Check size={14}/><span className="flex-1">{r.name}</span><span className="font-mono">-{num(toDuks(r.price))} <Duk className="w-3.5 h-3.5"/></span><Del name={r.name} onClick={()=>remove('rewards',r.id)}/></div>)}
-        </div>}
-      </section>
+      :view==='loja'?<Shop rewards={rewards} balance={balance} history={data.history} onSave={upsertReward} onRedeem={redeem} onRemove={id=>remove('rewards',id)}/>
       :view==='historico'?<History history={data.history} onClear={()=>{play('del');setData(d=>({...d,history:[]}))}}/>:<Settings data={data} setData={setData} prefs={prefs} setPref={setPref} account={{userId,storageKey,onLogout,unsaved}}/>}
       </motion.div>
       </AnimatePresence>
     </main>
     </div>
-    <aside id="mobile-calendar" className="mt-3 pb-6 lg:mt-0 lg:pb-0 lg:sticky lg:top-20 lg:self-start lg:min-h-[calc(100dvh-104px)] lg:flex lg:flex-col lg:justify-end lg:order-1">
-      <Calendar tasks={tasks} projects={projects} today={today} openRequest={calendarRequest} onToggle={toggle} onProject={id=>{setActiveProject(id);setEditing(null);setView('projetos')}} onOpen={openTask} onAdd={date=>beginTask('','',date)}/>
+    <aside id="mobile-calendar" className={shopView?'contents':'mt-2 pb-4 lg:mt-0 lg:pb-2 lg:sticky lg:top-20 lg:self-start lg:order-1 lg:max-h-[calc(100dvh-92px)] lg:overflow-y-auto space-y-3 sidebar-scroll'}>
+      {!shopView&&prefs.streak&&<Streak log={log} today={today}/>}
+      <Calendar showCompact={!shopView} tasks={tasks} projects={projects} today={today} openRequest={calendarRequest} onToggle={toggle} onProject={id=>{setActiveProject(id);setEditing(null);setView('projetos')}} onOpen={openTask} onAdd={date=>beginTask('','',date)}/>
+      {!shopView&&<Install className="text-center"/>}
     </aside>
+    {shopView&&<Install className="mt-5 text-center"/>}
     </div>
     <AchievementToast ids={newBadges} onClose={()=>setNewBadges([])} onOpen={()=>{setNewBadges([]);setEditing(null);setView('conquistas')}}/>
   </div></MotionConfig>;
