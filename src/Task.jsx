@@ -101,16 +101,24 @@ function TaskModal({ t, cats, today, offline, onClose, onPatch, onCats, onRepeat
   );
 }
 
-export default function Task({ t, value, open, onOpen, onClose, onToggle, onRemove, ...modal }) {
+export default function Task({ t, value, today, open, onOpen, onClose, onToggle, onRemove, ...modal }) {
+  const repeating = t.repeat?.length > 0;
+  const late = !repeating && !t.done && t.deadline && t.deadline < today;
   return (
     <motion.li {...card} className={box + ' flex items-center gap-3 px-4 py-3'}>
       <button role="checkbox" aria-checked={t.done} aria-label={t.title} onClick={onToggle} disabled={!t.due} className={'disabled:opacity-30 disabled:cursor-not-allowed w-6 h-6 shrink-0 rounded-md border grid place-items-center ' + (t.done ? 'bg-amb border-amb text-[#111113]' : 'border-mute')}>
         {t.done && <motion.span initial={{ scale: 0, rotate: -90 }} animate={{ scale: 1, rotate: 0 }}><Check size={16} /></motion.span>}
       </button>
-      <button type="button" onClick={onOpen} aria-haspopup="dialog" className={'flex-1 min-w-0 self-stretch text-left break-words ' + (t.done ? 'line-through text-mute' : '')}>{t.title}</button>
+      <button type="button" onClick={onOpen} aria-haspopup="dialog" className="flex-1 min-w-0 self-stretch text-left">
+        <span className={'block break-words ' + (t.done ? 'line-through text-mute' : '')}>{t.title}</span>
+        <span className={'flex items-center gap-1 mt-1 text-xs ' + (late ? 'text-amb' : 'text-mute')}>
+          {repeating ? <Repeat size={13} className="shrink-0" /> : <CalendarDays size={13} className="shrink-0" />}
+          <span>{repeating ? `${tr("Repete")}: ${repeatLabel(t.repeat)}` : t.deadline ? `${tr(late ? "Atrasada" : "Vence em")}: ${brDate(t.deadline)}` : tr("Sem data")}</span>
+        </span>
+      </button>
       <span className={'font-mono text-sm ' + (t.done ? 'text-mute' : 'text-amb')}>+{num(value)} <Duk /></span>
       <Del name={t.title} onClick={onRemove} />
-      {open && <TaskModal t={t} onClose={onClose} {...modal} />}
+      {open && <TaskModal t={t} today={today} onClose={onClose} {...modal} />}
     </motion.li>
   );
 }
