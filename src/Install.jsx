@@ -20,6 +20,7 @@ window.addEventListener('appinstalled', () => {
 });
 
 const isInstalled = () => Capacitor.isNativePlatform() || installedByEvent || window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+const isDesktop = () => !/Android|iPad|iPhone|iPod/.test(navigator.userAgent) && !(navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
 
 function instructions() {
   const ios = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
@@ -31,6 +32,7 @@ function instructions() {
 export default function Install({ className = '' }) {
   const [installed, setInstalled] = useState(isInstalled);
   const [help, setHelp] = useState(false);
+  const [visible, setVisible] = useState(true);
 
   useEffect(() => {
     const media = window.matchMedia('(display-mode: standalone)');
@@ -43,7 +45,13 @@ export default function Install({ className = '' }) {
     };
   }, []);
 
-  if (installed) return null;
+  useEffect(() => {
+    if (!isDesktop()) return;
+    const timer = window.setTimeout(() => setVisible(false), 15000);
+    return () => window.clearTimeout(timer);
+  }, []);
+
+  if (installed || (!visible && !help)) return null;
 
   const install = async () => {
     if (!pendingInstall) return setHelp(true);
@@ -59,9 +67,9 @@ export default function Install({ className = '' }) {
   };
 
   return <div className={className}>
-    <button type="button" onClick={install} className="inline-flex items-center justify-center gap-2 rounded-xl border border-amb px-4 py-2 text-sm font-semibold text-amb hover:bg-card">
+    {visible && <button type="button" onClick={install} className="inline-flex items-center justify-center gap-2 rounded-xl border border-amb px-4 py-2 text-sm font-semibold text-amb hover:bg-card">
       <Download size={16} /> {tr("Instalar Toduks")}
-    </button>
+    </button>}
     {help && <div className="mt-2 rounded-xl border border-line bg-card p-3 text-sm text-fg" role="status">
       <button type="button" onClick={() => setHelp(false)} aria-label={tr("Fechar instruções de instalação")} className="float-right ml-2 text-mute hover:text-fg"><X size={16} /></button>
       {instructions()}
