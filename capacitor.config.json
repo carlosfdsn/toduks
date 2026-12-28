@@ -1,5 +1,11 @@
 {
   "appId": "com.carlosfdsn.toduks",
   "appName": "Toduks",
-  "webDir": "dist"
+  "webDir": "dist",
+  "plugins": {
+    "LocalNotifications": {
+      "smallIcon": "ic_toduks_notification",
+      "iconColor": "#F59E0B"
+    }
+  }
 }

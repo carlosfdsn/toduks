@@ -1,3 +1,4 @@
+import { clearDeviceReminders } from './notifications.js';
 import { t as tr } from './i18n.js';
 import { useState, useEffect } from 'react';
 import { motion, MotionConfig } from 'framer-motion';
@@ -158,6 +159,7 @@ export default function Gate() {
         else if (event === 'SIGNED_OUT') localStorage.removeItem('toduks:user');
         else if (!navigator.onLine) offline = localStorage.getItem('toduks:user');
       } catch {}
+      if (!s && !offline) void clearDeviceReminders();
       setSession(s ?? (offline ? { user: { id: offline } } : null));
     });
     return () => data.subscription.unsubscribe();

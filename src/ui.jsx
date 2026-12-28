@@ -1,3 +1,4 @@
+import { reminderMode, reminderUnit, reminderOffset, reminderConfigured } from './reminderRules.js';
 import { t as tr, locale, translatedCategory } from './i18n.js';
 import { motion } from 'framer-motion';
 import { Trash2, Check, Flag, CalendarDays, Bell, X } from 'lucide-react';
@@ -77,7 +78,45 @@ export function PriorityDot({ priority }) {
   return <span role="img" aria-label={label} title={label} className={'inline-block w-1.5 h-1.5 rounded-full shrink-0 ' + DOTS[priority]} />;
 }
 
-export function Planning({ priority, deadline, deadlineTime, remind, remindTime, showDeadline, onPriority, onDeadline, onDeadlineTime, onRemind, onRemindTime }) {
+export function reminderLabel(task) {
+  if (!reminderConfigured(task)) return tr("Lembrete incompleto");
+  if (reminderMode(task) === 'custom') return dateWithTime(task.remind, task.remindTime || '08:00');
+  const n = reminderOffset(task);
+  if (!n) return tr("No horário da tarefa");
+  return n + ' ' + tr(reminderUnit(task) === 'hours' ? (n === 1 ? "hora antes" : "horas antes") : (n === 1 ? "minuto antes" : "minutos antes"));
+}
+
+export function ReminderNotice({ notifications: n }) {
+  if (!n || n.status === 'loading') return null;
+  if (n.status === 'granted' && !n.failed && !n.limited && (!n.native || n.exact === 'granted')) return null;
+  return <div className="rounded-xl border border-line bg-bg p-3 text-xs space-y-2">
+    {n.status === 'unsupported' ? <p>{tr("Notificações indisponíveis neste navegador. Use HTTPS ou o app Android.")}</p>
+      : n.status === 'denied' ? <p>{tr("Notificações bloqueadas. Ative-as nas configurações do dispositivo ou navegador.")}</p>
+      : n.status !== 'granted' ? <><p>{tr("Permita notificações para receber os lembretes neste dispositivo.")}</p><button type="button" className={primary+' px-3 py-2'} onClick={n.enable}>{tr("Ativar notificações")}</button></> : null}
+    {n.native && n.status === 'granted' && n.exact !== 'granted' && <><p>{tr("Permita alarmes exatos para lembretes mais pontuais no Android.")}</p><button type="button" className={quick} onClick={n.enableExact}>{tr("Permitir alarmes exatos")}</button></>}
+    {n.failed && <p className="text-amb">{tr("Não foi possível configurar as notificações. Tentaremos novamente.")}</p>}
+    {n.limited && <p>{tr("Limite de lembretes locais atingido. Abra o aplicativo regularmente para atualizar os próximos.")}</p>}
+  </div>;
+}
+
+function ReminderField({ task, onChange, notifications }) {
+  const mode = reminderMode(task), unit = reminderUnit(task);
+  const max = unit === 'hours' ? 168 : 10080;
+  return <Section icon={Bell} title={tr("Lembrete")}>
+    <select aria-label={tr("Tipo de lembrete")} className={textField} value={mode} onChange={e=>onChange({reminderMode:e.target.value})}>
+      <option value="none">{tr("Sem lembrete")}</option><option value="custom">{tr("Data e hora personalizadas")}</option><option value="before">{tr("Antes da tarefa")}</option>
+    </select>
+    {mode === 'custom' && <><DateField title={tr("Data do lembrete")} value={task.remind || ''} min={dayKey()} onChange={remind=>onChange({remind,...(!remind&&{remindTime:''})})} time={task.remindTime} onTime={remindTime=>onChange({remindTime})}/><p className="text-xs text-mute">{tr("Sem horário, o lembrete será às 08:00.")}</p></>}
+    {mode === 'before' && <div className="space-y-2">
+      <div className="flex gap-2"><input type="number" min="0" max={max} step="1" aria-label={tr("Antecedência")} value={reminderOffset(task)} onChange={e=>onChange({reminderOffset:Math.min(max,Math.max(0,Math.trunc(Number(e.target.value)||0)))})} className={textField+' !w-24'}/>
+        <select aria-label={tr("Unidade de antecedência")} className={textField+' min-w-0 flex-1'} value={unit} onChange={e=>onChange({reminderUnit:e.target.value,reminderOffset:Math.min(reminderOffset(task),e.target.value==='hours'?168:10080)})}><option value="minutes">{tr("Minutos")}</option><option value="hours">{tr("Horas")}</option></select></div>
+      {!reminderConfigured(task) && <p className="text-xs text-amb">{tr("Defina o prazo com horário ou o horário da tarefa recorrente.")}</p>}
+    </div>}
+    {mode !== 'none' && <ReminderNotice notifications={notifications}/>}
+  </Section>;
+}
+
+export function Planning({ priority, deadline, deadlineTime, reminder, notifications, showDeadline, onPriority, onDeadline, onDeadlineTime, onReminder }) {
   return (
     <div className="space-y-4">
       <Section icon={Flag} title={tr("Prioridade")}>
@@ -94,7 +133,7 @@ export function Planning({ priority, deadline, deadlineTime, remind, remindTime,
       <div className="grid gap-4 sm:grid-cols-2">
         {showDeadline ? <DateField icon={CalendarDays} title={tr("Vencimento")} value={deadline} onChange={onDeadline} time={deadlineTime} onTime={onDeadlineTime} />
           : onDeadlineTime && <Section icon={CalendarDays} title={tr("Horário da tarefa")}><TimeField title={tr("Horário da tarefa")} value={deadlineTime} onChange={onDeadlineTime} /></Section>}
-        {onRemind && <DateField icon={Bell} title={tr("Lembrete por e-mail")} value={remind} min={dayKey()} onChange={onRemind} time={remindTime} onTime={onRemindTime} />}
+        {onReminder && <ReminderField task={reminder} onChange={onReminder} notifications={notifications}/>}
       </div>
     </div>
   );

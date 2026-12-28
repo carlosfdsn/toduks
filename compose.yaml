@@ -7,18 +7,4 @@ services:
         VITE_SUPABASE_PUBLISHABLE_KEY: ${VITE_SUPABASE_PUBLISHABLE_KEY:?}
     ports:
       - "127.0.0.1:5173:80"
-    depends_on:
-      - server
     restart: unless-stopped
-
-  server:
-    build: ./server
-    env_file: server/.env
-    environment:
-      TZ: ${TZ:-America/Sao_Paulo}
-    volumes:
-      - reminders:/data
-    restart: unless-stopped
-
-volumes:
-  reminders:

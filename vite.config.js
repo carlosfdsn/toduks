@@ -24,10 +24,9 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ['**/*.{js,css,html,svg,png}'],
-        navigateFallbackDenylist: [/^\/api/],
+        importScripts: ['/notification-sw.js'],
         runtimeCaching: [{ urlPattern: /^https:\/\/fonts\.(googleapis|gstatic)\.com\//, handler: 'StaleWhileRevalidate' }],
       },
     }),
   ],
-  server: { proxy: { '/api': { target: 'http://127.0.0.1:8000', changeOrigin: true } } },
 });

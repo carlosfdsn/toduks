@@ -51,7 +51,7 @@ Em vez de apenas marcar uma tarefa como concluída, você ganha duks de acordo c
 | Dificuldade de decidir o que fazer primeiro | Prioridades, prazos, ordenação cronológica e organização manual |
 | Tarefas grandes parecem difíceis | Subtarefas editáveis e indicadores de progresso |
 | Falta de consistência nas rotinas | Tarefas recorrentes, calendário de sequência e bônus de consistência |
-| Esquecimento de atividades importantes | Lembretes por e-mail agendados, quando o serviço está ativo |
+| Esquecimento de atividades importantes | Notificações locais no Android e no navegador, com antecedência configurável |
 | Sensação de não estar avançando | Saldo, objetivos de recompensa e histórico de movimentações |
 | Alternância entre dispositivos | Sincronização por conta, cópia local e backup JSON |
 
@@ -121,7 +121,7 @@ Você continua decidindo se e quando adquirir a recompensa no mundo real.
 - Visualizar a descrição completa diretamente no cartão, sem precisar abri-lo.
 - Definir prioridade baixa, média ou alta, com pequenos indicadores coloridos.
 - Configurar prazo com data, hora e minuto opcionais.
-- Agendar lembretes por e-mail com hora e minuto opcionais; escolher os dias da semana para tarefas recorrentes.
+- Agendar notificações por data e hora ou X minutos/horas antes da tarefa, inclusive recorrente.
 - Filtrar tarefas em todas, pendentes e concluídas.
 - Agrupar automaticamente por data e ordenar por data, horário e, em caso de empate, prioridade. Tarefas sem horário ficam por último na mesma data.
 - Reordenar manualmente dentro de cada grupo de datas, arrastando com o mouse, segurando por 600 ms em telas sensíveis ao toque ou usando os controles de teclado/botões. A reordenação manual não altera prazos nem prioridades.
@@ -162,23 +162,21 @@ Você continua decidindo se e quando adquirir a recompensa no mundo real.
 | iPhone/iPad | Abra no Safari e selecione Compartilhar → Adicionar à Tela de Início. |
 | Computador | Use a opção de instalação em um navegador compatível, como Chrome ou Edge. |
 
-O aplicativo web precisa de HTTPS para a instalação normal como PWA no celular. A instalação do PWA ou APK não inicia automaticamente o servidor de lembretes. O APK do GitHub é uma compilação de depuração (debug), não um aplicativo publicado na Google Play.
+O aplicativo web precisa de HTTPS para a instalação normal como PWA no celular. Para receber notificações locais com o aplicativo fechado no Android, instale o APK e conceda as permissões. O APK do GitHub é uma compilação de depuração (debug), não um aplicativo publicado na Google Play.
 
 ## Arquitetura e tecnologias
 
-O Toduks utiliza React no frontend, Supabase para armazenamento autenticado em nuvem e um serviço Python separado para o envio agendado de e-mails.
+O Toduks utiliza React, Supabase para armazenamento autenticado e notificações locais do Android ou do navegador, sem servidor de lembretes.
 
 ```mermaid
 flowchart LR
     U[Usuário] --> F["React / PWA / Android"]
     F <--> L[Armazenamento local]
     F <--> S["Supabase Auth + PostgreSQL"]
-    F -->|"PUT /api/reminders"| API[FastAPI]
-    API -->|Valida token de acesso| S
-    API <--> J["reminders.json"]
-    API --> W["Worker: verifica a cada minuto"]
-    W --> SMTP[E-mail via SMTP]
-    SMTP --> U
+    F --> N["Notificações locais Android"]
+    F --> B["Notificações do navegador"]
+    N --> U
+    B --> U
 ```
 
 | Camada | Tecnologia | Responsabilidade |
@@ -189,7 +187,7 @@ flowchart LR
 | Autenticação | Supabase Auth | Gerenciamento de contas e sessões |
 | Dados em nuvem | Supabase PostgreSQL / RLS | Dados JSONB por usuário e controle de acesso |
 | Dados locais | localStorage, service worker | Cache da aplicação e cópia local dos dados |
-| Lembretes | Python, FastAPI, Uvicorn, SMTP | API, agendamento e envio de e-mails |
+| Lembretes | Capacitor Local Notifications, Notifications API | Agendamento nativo e notificações do navegador |
 | Mobile | Capacitor / Android | Empacotamento para Android |
 | Infraestrutura | Docker Compose, Nginx, GitHub Actions | Hospedagem própria, proxy reverso e compilação automática do APK |
 
@@ -199,7 +197,7 @@ O Supabase armazena uma linha por usuário em `public.toduks_data`, identificada
 
 O frontend salva uma cópia local e envia as alterações depois de um pequeno intervalo. Em caso de falha de conexão, mantém alterações pendentes e tenta novamente. Trata-se de sincronização por snapshots completos, e não de mesclagem em tempo real por registro: editar os mesmos dados simultaneamente em vários dispositivos pode gerar conflitos ou sobrescrever uma versão anterior.
 
-O serviço de lembretes armazena separadamente os agendamentos, e-mails de destinatários e identificadores de envio em um arquivo JSON. O Docker Compose configura um volume persistente para esse serviço.
+As configurações de lembretes fazem parte das tarefas sincronizadas. Cada dispositivo agenda localmente; não há envio de e-mails de tarefas nem servidor de lembretes.
 
 ### Estrutura do repositório
 
@@ -210,6 +208,8 @@ toduks/
 │   ├── Auth.jsx          Autenticação e recuperação de senha
 │   ├── Task.jsx          Cartões, editor de tarefas e subtarefas
 │   ├── data.js           Regras de negócio e normalização dos dados
+│   ├── reminderRules.js  Regras de agendamento
+│   ├── notifications.js Notificações por dispositivo
 │   ├── touchReorder.js   Reordenação por toque prolongado
 │   ├── cloud.js          Cópia local e sincronização em nuvem
 │   ├── supabase.js       Cliente Supabase
@@ -223,16 +223,12 @@ toduks/
 │   └── ui.jsx            Componentes de interface compartilhados
 ├── public/               Logo, ícone de duks e ícones do PWA
 ├── landing/              Página de apresentação do produto
-├── server/
-│   ├── main.py           API e worker de agendamento de lembretes
-│   ├── test_reminders.py Testes do serviço de lembretes
-│   ├── pyproject.toml    Dependências Python
-│   └── uv.lock           Dependências Python bloqueadas
+├── tests/reminders.test.js  Testes de lembretes
 ├── tests/tasks.test.js   Testes das regras de negócio JavaScript
 ├── android/              Projeto Android com Capacitor
 ├── supabase.sql          Tabela de dados e políticas RLS
 ├── supabase-account.sql  Função de exclusão de conta
-├── vite.config.js        Vite, PWA e proxy de desenvolvimento
+├── vite.config.js        Vite e PWA
 ├── compose.yaml          Serviços Docker locais
 └── .github/workflows/    Automação de APK Android
 ```
@@ -243,9 +239,7 @@ toduks/
 
 - Git.
 - Node.js 24 recomendado (versão utilizada no fluxo de CI do Android) e npm.
-- Python 3.11+ e [uv](https://docs.astral.sh/uv/) para lembretes por e-mail ou testes Python.
 - Um projeto Supabase.
-- Uma conta SMTP com senha de aplicativo para lembretes por e-mail.
 - Docker e Docker Compose apenas se utilizar contêineres.
 
 ### 1. Clonar o repositório
@@ -272,14 +266,12 @@ Linux/macOS/Git Bash:
 
 ```bash
 cp .env.example .env.local
-cp server/.env.example server/.env
 ```
 
 Windows PowerShell:
 
 ```powershell
 Copy-Item .env.example .env.local
-Copy-Item server/.env.example server/.env
 ```
 
 Preencha as variáveis com os dados do seu projeto:
@@ -288,15 +280,8 @@ Preencha as variáveis com os dados do seu projeto:
 | --- | --- | --- |
 | `.env.local` | `VITE_SUPABASE_URL` | URL do projeto Supabase |
 | `.env.local` | `VITE_SUPABASE_PUBLISHABLE_KEY` | Chave pública do cliente |
-| `server/.env` | `SUPABASE_URL` | Mesma URL do projeto |
-| `server/.env` | `SUPABASE_PUBLISHABLE_KEY` | Mesma chave publishable |
-| `server/.env` | `SMTP_USER` | E-mail remetente |
-| `server/.env` | `SMTP_PASSWORD` | Senha de aplicativo SMTP |
-| `server/.env` | `SMTP_HOST` | Opcional, padrão `smtp.gmail.com` (SSL, porta 465) |
-| `server/.env` | `SEND_HOUR` | Hora padrão para lembretes sem horário (8) |
-| `server/.env` | `DB_PATH` | Caminho opcional do arquivo JSON de lembretes |
 
-No Gmail, utilize uma senha de aplicativo quando sua conta oferecer esse recurso, e não a senha comum da conta. Não publique esses arquivos locais de configuração.
+Não publique os arquivos locais de configuração.
 
 ### 4. Iniciar o frontend
 
@@ -306,28 +291,16 @@ npm run dev
 
 Acesse [localhost:5173](http://localhost:5173/). Com o Supabase configurado, isso já permite utilizar tarefas e recompensas.
 
-### 5. Iniciar o serviço de lembretes (opcional)
+### 5. Executar com Docker
 
-Em outro terminal:
-
-```bash
-cd server
-uv sync --locked
-uv run --env-file .env uvicorn main:app --host 127.0.0.1 --port 8000
-```
-
-O proxy de desenvolvimento do Vite encaminha requisições de `/api` ao serviço FastAPI local. A API autentica o token de acesso do Supabase e obtém o destinatário a partir do e-mail do usuário autenticado.
-
-### 6. Executar com Docker
-
-Depois de configurar ambos os arquivos de ambiente:
+Depois de configurar o arquivo de ambiente:
 
 ```bash
 docker compose --env-file .env.local up --build -d
 docker compose --env-file .env.local logs -f
 ```
 
-Acesse [localhost:5173](http://localhost:5173/). O frontend Nginx encaminha `/api` ao contêiner de lembretes. O fuso horário padrão do Docker é `America/Sao_Paulo`; altere `TZ` em `.env.local` quando necessário.
+Abra [localhost:5173](http://localhost:5173/). O Nginx serve o frontend estático.
 
 Para parar os serviços:
 
@@ -335,7 +308,6 @@ Para parar os serviços:
 docker compose --env-file .env.local down
 ```
 
-O volume Docker `reminders` preserva os dados de lembretes em reinicializações normais. Não remova esse volume a menos que pretenda excluir esses dados.
 
 ## Publicação e Android
 
@@ -348,7 +320,7 @@ npm run preview
 
 O build do frontend é gerado em `dist/`. Configure as duas variáveis `VITE_SUPABASE_*` durante a compilação. Publique os arquivos estáticos em HTTPS e garanta que as URLs de redirecionamento do Supabase correspondam ao domínio publicado.
 
-A prévia local serve para verificar o build do frontend, não como serviço de lembretes em produção. A hospedagem estática isolada não executa o worker FastAPI. Para habilitar e-mails em produção, execute esse serviço separadamente e encaminhe `/api/reminders` do frontend até ele por meio de um proxy reverso corretamente configurado.
+A hospedagem estática em HTTPS é suficiente para os lembretes do navegador enquanto a aba permanece aberta.
 
 ### Desenvolvimento para Android
 
@@ -367,7 +339,7 @@ No Windows, execute `gradlew.bat assembleDebug` na pasta Android. O APK gerado f
 
 O GitHub Actions compila e publica um APK de depuração instalável em determinadas alterações da branch `main` ou em execuções manuais. Consulte o [workflow Android APK](.github/workflows/android-apk.yml) e as [releases](https://github.com/carlosfdsn/toduks/releases). Ao compilar a partir de um fork, configure as variáveis do repositório GitHub para a sua própria instância Supabase.
 
-O wrapper nativo utiliza a mesma interface web. O caminho relativo atual da API de lembretes exige uma integração com backend acessível; o APK empacotado não fornece esse backend automaticamente.
+O wrapper nativo utiliza a mesma interface web e agenda notificações no sistema Android. A permissão de notificações é necessária; a permissão de alarmes exatos melhora a precisão.
 
 ## Testes
 
@@ -381,28 +353,25 @@ npm run build
 
 A suíte Node cobre CRUD de subtarefas, recorrência, ordenação automática/manual, normalização dos horários, recompensas por prioridade, bônus de sequência, estornos de saldo e compatibilidade com dados antigos.
 
-### Serviço Python de lembretes
+### Teste de lembretes
 
-```bash
-cd server
-uv sync --locked
-uv run python -m unittest -v test_reminders
-```
+Os testes JavaScript verificam lembretes personalizados, antecedência em minutos e horas, virada de dia, repetição, conclusão e compatibilidade com dados antigos.
 
-Os testes Python verificam agendamento por minuto e fuso horário, datas recorrentes, prevenção de duplicidade, reagendamento, validação e lembretes antigos. Utilizam dados armazenados simulados e não enviam e-mails reais.
-
-Para verificar manualmente, crie uma tarefa, altere sua prioridade, conclua e reabra, reordene tarefas, recarregue a aplicação e confira saldo e persistência. Valide o envio SMTP real separadamente no servidor configurado.
+Teste manual: conceda a permissão, crie uma tarefa com prazo e antecedência, deixe outra aba ativa no PC e confirme a notificação do sistema; no Android, teste o APK com a tela bloqueada. Edite ou conclua a tarefa para verificar o reagendamento ou cancelamento.
 
 ## Segurança, privacidade e limitações
 
-- As políticas Row Level Security do Supabase restringem as linhas de dados ao usuário autenticado proprietário. A chave publishable é destinada ao cliente; nunca exponha chaves secretas/service-role do Supabase ou credenciais SMTP.
+- As políticas Row Level Security do Supabase restringem as linhas de dados ao usuário autenticado proprietário. A chave publishable é destinada ao cliente; nunca exponha chaves secretas/service-role do Supabase.
 - Dados de tarefas e recompensas também são mantidos localmente no dispositivo. Proteja dispositivos compartilhados, encerre a sessão quando necessário e exporte backups antes de zerar os dados.
 - O cálculo atual das recompensas acontece no navegador. Os duks não são um livro-razão financeiro inviolável nem uma moeda transferível.
 - A sincronização em nuvem grava snapshots completos, e não uma base colaborativa livre de conflitos. Evite alterações simultâneas e mantenha backups.
 - O acesso offline precisa de uma aplicação previamente carregada e dados de conta disponíveis localmente; o primeiro login e a sincronização em nuvem dependem de conexão.
 - O histórico de movimentações mantém até 200 registros. Exporte JSON para guardar seus próprios backups.
-- Os lembretes atuais são **por e-mail**, não notificações push nativas. O worker FastAPI precisa estar online, com SMTP funcional e os agendamentos sincronizados. A verificação ocorre a cada minuto; a entrega pode acontecer pouco depois do horário escolhido. Lembretes antigos sem horário utilizam a hora padrão do servidor. Lembretes únicos atrasados podem ser enviados quando o servidor voltar.
 - Lembretes com horário utilizam o fuso do dispositivo registrado no momento da configuração. O arquivo JSON de lembretes e o worker foram projetados para uma instalação pequena, com instância única, e não um serviço distribuído de agendamento.
+- **Android:** o APK agenda notificações locais mesmo com o app fechado, após abrir e sincronizar as tarefas. Alarmes exatos dependem das permissões e restrições do sistema. Tarefas recorrentes são agendadas por até 35 dias, com limite de 450 notificações pendentes; abra o app periodicamente.
+- **PC e PWA:** permita notificações e mantenha a aba aberta, mesmo em segundo plano. Sem push remoto, fechar a aba ou suspender o navegador interrompe os lembretes; a entrega pode atrasar.
+- A antecedência exige um prazo com horário (ou horário recorrente); lembretes personalizados sem horário usam 08:00. Os horários são locais ao dispositivo. Cada dispositivo pode notificar separadamente.
+- Se houver uma instalação antiga com o serviço de e-mail, pare esse serviço; para Docker, use `docker compose --env-file .env.local up --build -d --remove-orphans`. E-mails de confirmação de conta e recuperação de senha continuam no Supabase.
 - O preço real de cada recompensa é informado manualmente. O Toduks não compra automaticamente recompensas nem transfere dinheiro.
 - O repositório não possui atualmente um arquivo de licença. A visibilidade pública, por si só, não estabelece autorização para redistribuir o código ou licenciá-lo novamente.
 
@@ -413,7 +382,7 @@ Para verificar manualmente, crie uma tarefa, altere sua prioridade, conclua e re
 | Aplicativo não carrega os dados ou não faz login | Confira URL e chave do Supabase, confirmação de e-mail, esquema e configurações de redirecionamento. |
 | Alterações não aparecem em outro dispositivo | Reconecte-se, aguarde a sincronização, verifique o aviso de sincronização e exporte um backup se necessário. |
 | Mudanças nas variáveis de ambiente não funcionam | Reinicie o Vite no desenvolvimento ou compile novamente o frontend publicado. |
-| Lembrete por e-mail não recebido | Confira data e hora, disponibilidade do backend, rota `/api`, credenciais SMTP e caixa de spam. Consulte os logs do servidor. |
+| Lembrete não recebido | Confira prazo e horário, permissões de notificações e alarmes, e se a aba continua aberta no navegador. |
 | A exclusão de conta pede configuração | Execute `supabase-account.sql` no projeto configurado. |
 | A instalação como PWA não está disponível | Use navegador compatível e HTTPS; verifique se o aplicativo já está instalado. |
 | APK Android desatualizado | Consulte o último workflow concluído e as releases; alterações somente no README não disparam novo build de APK. |

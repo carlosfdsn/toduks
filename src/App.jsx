@@ -4,11 +4,12 @@ import { flushSync } from 'react-dom';
 import { Tag, Repeat, Sun, Moon, Plus, Check, ArrowUp, ArrowDown, Settings as Gear } from 'lucide-react';
 import { motion, AnimatePresence, MotionConfig, animate, useReducedMotion } from 'framer-motion';
 import confetti from 'canvas-confetti';
-import { supabase } from './supabase.js';
+import { useTaskNotifications } from './notifications.js';
+import { reminderConfigured } from './reminderRules.js';
 import { useInitialData, useCloudSave } from './cloud.js';
 import { Streak, RepeatPicker } from './Streak.jsx';
-import { dayKey, timeKey, deviceTimezone, isDone, isDue, uid, allCats, detect, taskWorth, creditedWorth, bonusActive, toggleTask, setTaskCats, setTaskPriority, groupTasks, changeSubtask, reorderTask, move } from './data.js';
-import { box, input, primary, num, Duk, card, Del, Chips, Planning, Section } from './ui.jsx';
+import { dayKey, timeKey, isDone, isDue, uid, allCats, detect, taskWorth, creditedWorth, bonusActive, toggleTask, setTaskCats, setTaskPriority, groupTasks, changeSubtask, reorderTask, move } from './data.js';
+import { box, input, primary, num, Duk, card, Del, Chips, Planning, Section, ReminderNotice } from './ui.jsx';
 import Task from './Task.jsx';
 import { useTouchReorder } from './touchReorder.js';
 import History from './History.jsx';
@@ -16,6 +17,7 @@ import Settings from './Settings.jsx';
 import Install from './Install.jsx';
 import { loadPrefs, savePrefs, applyAppearance, isDark } from './prefs.js';
 
+const DEFAULT_REMINDER={reminderMode:'none',reminderOffset:30,reminderUnit:'minutes',remind:'',remindTime:''};
 const flip=(list,k)=>list.includes(k)?list.filter(x=>x!==k):[...list,k];
 const parseBRL=s=>{
   const t=s.replace(/[R$\s]/g,'');
@@ -153,8 +155,7 @@ function App({userId,onLogout,storageKey,initial}){
   useEffect(()=>setPriority(prefs.priority),[prefs.priority]);
   const [deadline,setDeadline]=useState('');
   const [deadlineTime,setDeadlineTime]=useState('');
-  const [remind,setRemind]=useState('');
-  const [remindTime,setRemindTime]=useState('');
+  const [reminder,setReminder]=useState(DEFAULT_REMINDER);
   const cats=allCats(data.cats);
   const bonus=bonusActive(log,today);
   const [editing,setEditing]=useState(null);
@@ -163,12 +164,12 @@ function App({userId,onLogout,storageKey,initial}){
   const selected=(picked??detect(title,cats)).filter(k=>cats[k]);
   const addTask=()=>{
     if(!title.trim()||!selected.length)return;
-    setData(d=>({...d,tasks:[{id:uid(),title:title.trim(),cats:selected,repeat,done:false,priority,deadline:repeat.length?'':deadline,deadlineTime:repeat.length||deadline?deadlineTime:'',remind,remindTime:remind?remindTime:'',remindTimezone:remind?deviceTimezone():'',desc:'',subs:[]},...d.tasks]}));
+    setData(d=>({...d,tasks:[{id:uid(),title:title.trim(),cats:selected,repeat,done:false,priority,deadline:repeat.length?'':deadline,deadlineTime:repeat.length||deadline?deadlineTime:'',...reminder,desc:'',subs:[]},...d.tasks]}));
     setTitle('');
     setPicked(null);
     setRepeat([]);
     setPriority(prefs.priority);
-    setDeadline('');setDeadlineTime('');setRemind('');setRemindTime('');
+    setDeadline('');setDeadlineTime('');setReminder(DEFAULT_REMINDER);
     play('add');
   };
   const toggle=(id,e)=>{
@@ -240,27 +241,7 @@ function App({userId,onLogout,storageKey,initial}){
     };
   };
 
-  const reminders=JSON.stringify(tasks.filter(t=>t.remind&&(t.repeat?.length||!t.done))
-    .map(t=>({id:t.id,title:t.title.slice(0,300),desc:t.desc??'',date:t.remind,time:t.remindTime||null,timezone:t.remindTime?(t.remindTimezone||deviceTimezone()):null,repeat:t.repeat??[]})));
-  const [offline,setOffline]=useState(false);
-  useEffect(()=>{
-    const ctrl=new AbortController();
-    let timer;
-    const sync=async()=>{
-      try{
-        const {data:{session}}=await supabase.auth.getSession();
-        const res=await fetch('/api/reminders',{method:'PUT',headers:{'Content-Type':'application/json',Authorization:'Bearer '+session?.access_token},body:reminders,signal:ctrl.signal});
-        if(!res.ok)throw new Error(res.status);
-        setOffline(false);
-      }catch(e){
-        if(ctrl.signal.aborted)return;
-        setOffline(true);
-        timer=setTimeout(sync,30000);
-      }
-    };
-    timer=setTimeout(sync,800);
-    return ()=>{ctrl.abort();clearTimeout(timer)};
-  },[reminders]);
+  const notifications=useTaskNotifications(tasks,userId,prefs.language,id=>{if(tasks.some(t=>t.id===id)){setView('tarefas');setFilter('Todas');setEditing(id)}});
   const remove=(list,id)=>{if(prefs.confirmDelete&&!confirm(tr("Remover este item?")))return;play('del');setData(d=>({...d,[list]:d[list].filter(x=>x.id!==id)}))};
   const patchReward=(id,p)=>setData(d=>({...d,rewards:d.rewards.map(r=>r.id===id?{...r,...p}:r)}));
   const redeem=id=>{play('redeem');party({particleCount:180,spread:100,origin:{y:.7}});setData(d=>{
@@ -324,9 +305,9 @@ function App({userId,onLogout,storageKey,initial}){
           <button disabled={!selected.length||!title.trim()} aria-label={tr("Adicionar tarefa")} className={primary+' p-2'}><Plus size={20}/></button>
         </form>
         {title.trim()&&<div className={box+' p-4 space-y-5'}>
-          <Planning priority={priority} deadline={deadline} deadlineTime={deadlineTime} remind={remind} remindTime={remindTime} showDeadline={!repeat.length}
+          <Planning priority={priority} deadline={deadline} deadlineTime={deadlineTime} reminder={{...reminder,deadline,deadlineTime,repeat}} notifications={notifications} showDeadline={!repeat.length}
             onPriority={setPriority} onDeadline={v=>{setDeadline(v);if(!v)setDeadlineTime('')}} onDeadlineTime={setDeadlineTime}
-            onRemind={v=>{setRemind(v);if(!v)setRemindTime('')}} onRemindTime={setRemindTime}/>
+            onReminder={p=>setReminder(r=>({...r,...p}))}/>
           <Section icon={Tag} title={tr("Categorias")}><Chips cats={cats} selected={selected} onToggle={k=>setPicked(flip(selected,k))}/></Section>
           <Section icon={Repeat} title={tr("Repetir")}><RepeatPicker value={repeat} onChange={setRepeat}/></Section>
           <div className="flex items-center justify-between gap-3 border-t border-line pt-4">
@@ -334,6 +315,7 @@ function App({userId,onLogout,storageKey,initial}){
             <button type="button" onClick={addTask} disabled={!selected.length} className={primary+' px-4 py-2 text-sm shrink-0'}>{tr("Adicionar")}</button>
           </div>
         </div>}
+        {tasks.some(t=>reminderConfigured(t)&&(!t.done||t.repeat?.length>0))&&<ReminderNotice notifications={notifications}/>}
         {bonus&&<p className="text-sm text-amb">{tr("Bônus de sequência ativo: +10% duks")}</p>}
         <div className="flex gap-1 text-sm">
           {['Todas','Pendentes','Concluídas'].map(f=><button key={f} onClick={()=>setFilter(f)} aria-pressed={filter===f} className={'px-3 py-1.5 rounded-lg '+(filter===f?'bg-line':'text-mute')}>{tr(f)}</button>)}
@@ -348,7 +330,7 @@ function App({userId,onLogout,storageKey,initial}){
           <AnimatePresence initial={false}>
           {groupTasks(shown,today,data.taskSort==='manual'?data.taskOrder:{},nowTime).flatMap(([group,items])=>[
             <motion.li layout key={group} initial={{opacity:0}} animate={{opacity:1}} exit={{opacity:0}} className={'px-1 pt-2 text-xs font-semibold uppercase tracking-wide '+(group==='Atrasadas'?'text-amb':'text-mute')}>{tr(group)}</motion.li>,
-            ...items.map((t,index)=><Task key={t.id} t={t} cats={cats} today={today} nowTime={nowTime} offline={offline}
+            ...items.map((t,index)=><Task key={t.id} t={t} cats={cats} today={today} nowTime={nowTime} notifications={notifications}
             value={t.done?creditedWorth(t,cats):taskWorth(t.cats,cats,t.priority,bonus)}
             open={editing===t.id} onOpen={()=>setEditing(t.id)} onClose={()=>setEditing(null)}
             onToggle={e=>toggle(t.id,e)} onRemove={()=>remove('tasks',t.id)}
@@ -405,7 +387,7 @@ function App({userId,onLogout,storageKey,initial}){
           {got.map(r=><div key={r.id} className="flex items-center gap-2"><Check size={14}/><span className="flex-1">{r.name}</span><span className="font-mono">-{num(toDuks(r.price))} <Duk className="w-3.5 h-3.5"/></span><Del name={r.name} onClick={()=>remove('rewards',r.id)}/></div>)}
         </div>}
       </section>
-      :view==='historico'?<History history={data.history} onClear={()=>{play('del');setData(d=>({...d,history:[]}))}}/>:<Settings data={data} setData={setData} prefs={prefs} setPref={setPref} account={{userId,storageKey,onLogout,unsaved,hasReminders:reminders!=='[]'}}/>}
+      :view==='historico'?<History history={data.history} onClear={()=>{play('del');setData(d=>({...d,history:[]}))}}/>:<Settings data={data} setData={setData} prefs={prefs} setPref={setPref} account={{userId,storageKey,onLogout,unsaved}}/>}
       </motion.div>
       </AnimatePresence>
     </main>

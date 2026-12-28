@@ -1,14 +1,15 @@
+import { reminderMode } from './reminderRules.js';
 import { t as tr, translatedCategory } from './i18n.js';
 import { useState, useEffect, useRef } from 'react';
 import { motion } from 'framer-motion';
 import { Check, Plus, Pencil, X, AlignLeft, ListChecks, Tag, Repeat, Flag, CalendarDays, Bell, GripVertical, ArrowUp, ArrowDown } from 'lucide-react';
 import { RepeatPicker, repeatLabel } from './Streak.jsx';
-import { isSubDone, uid, PRIORITIES, isLate, deviceTimezone } from './data.js';
-import { box, field, num, Duk, dateWithTime, card, Del, Chips, Planning, Section, primary, PriorityDot } from './ui.jsx';
+import { isSubDone, uid, PRIORITIES, isLate } from './data.js';
+import { box, field, num, Duk, dateWithTime, card, Del, Chips, Planning, Section, primary, PriorityDot, reminderLabel, ReminderNotice } from './ui.jsx';
 
 const iconButton = 'p-2 rounded-lg text-mute hover:text-fg hover:bg-line shrink-0';
 
-function TaskModal({ t, value, cats, today, nowTime, offline, onClose, onPatch, onPriority, onCats, onRepeat, onSubAction, confirmDelete }) {
+function TaskModal({ t, value, cats, today, nowTime, notifications, onClose, onPatch, onPriority, onCats, onRepeat, onSubAction, confirmDelete }) {
   const ref = useRef(null);
   const [editing, setEditing] = useState(false);
   const [title, setTitle] = useState(t.title);
@@ -52,7 +53,7 @@ function TaskModal({ t, value, cats, today, nowTime, offline, onClose, onPatch, 
     { icon: Flag, label: tr("Prioridade"), value: tr(PRIORITIES[t.priority]) },
     t.repeat.length > 0 && { icon: Repeat, label: tr("Repete"), value: repeatLabel(t.repeat) + (t.deadlineTime ? ' · ' + t.deadlineTime : '') },
     !t.repeat.length && t.deadline && { icon: CalendarDays, label: late ? tr("Atrasada") : tr("Vence em"), value: dateWithTime(t.deadline, t.deadlineTime), alert: late },
-    t.remind && { icon: Bell, label: t.repeat.length ? tr("Lembrete a partir de") : tr("Lembrete em"), value: dateWithTime(t.remind, t.remindTime) },
+    reminderMode(t) !== 'none' && { icon: Bell, label: tr("Lembrete"), value: reminderLabel(t) },
   ].filter(Boolean);
 
   return (
@@ -77,7 +78,7 @@ function TaskModal({ t, value, cats, today, nowTime, offline, onClose, onPatch, 
             </div>
           ))}
         </dl>}
-        {!editing && t.remind && offline && <p className="text-xs text-amb">{tr("Servidor de e-mail desligado")}</p>}
+        {!editing && reminderMode(t) !== 'none' && <ReminderNotice notifications={notifications}/>}
 
         <Section icon={AlignLeft} title={tr("Descrição")}>
           {editing
@@ -115,12 +116,11 @@ function TaskModal({ t, value, cats, today, nowTime, offline, onClose, onPatch, 
         </Section>
 
         {editing && <div className="space-y-5 border-t border-line pt-5">
-          <Planning priority={t.priority} deadline={t.deadline} deadlineTime={t.deadlineTime} remind={t.remind} remindTime={t.remindTime} showDeadline={!t.repeat.length}
+          <Planning priority={t.priority} deadline={t.deadline} deadlineTime={t.deadlineTime} reminder={t} notifications={notifications} showDeadline={!t.repeat.length}
             onPriority={onPriority}
             onDeadline={(deadline) => onPatch({ deadline, ...(!deadline && { deadlineTime: '' }) })}
             onDeadlineTime={(deadlineTime) => onPatch({ deadlineTime })}
-            onRemind={(remind) => onPatch({ remind, remindTimezone: remind ? deviceTimezone() : '', ...(!remind && { remindTime: '' }) })}
-            onRemindTime={(remindTime) => onPatch({ remindTime, remindTimezone: deviceTimezone() })} />
+            onReminder={onPatch} />
           <p className="text-sm text-mute">{tr("Vale")} <span className="font-mono text-amb">+{num(value)} <Duk /></span></p>
           <Section icon={Tag} title={tr("Categorias")}><Chips cats={cats} selected={t.cats} onToggle={onCats} /></Section>
           <Section icon={Repeat} title={tr("Repetir")}><RepeatPicker value={t.repeat} onChange={onRepeat} /></Section>
@@ -163,7 +163,7 @@ export default function Task({ t, value, today, nowTime, open, onOpen, onClose, 
           {repeating ? <Repeat size={13} className="shrink-0" /> : <CalendarDays size={13} className="shrink-0" />}
           <span>{repeating ? `${tr("Repete")}: ${repeatLabel(t.repeat)}${t.deadlineTime ? ' · ' + t.deadlineTime : ''}` : t.deadline ? `${tr(late ? "Atrasada" : "Vence em")}: ${dateWithTime(t.deadline, t.deadlineTime)}` : tr("Sem data")}</span>
         </span>
-        {t.remind && <span className="flex items-center gap-1 mt-1 text-xs text-mute"><Bell size={13} className="shrink-0" />{dateWithTime(t.remind, t.remindTime)}</span>}
+        {reminderMode(t) !== 'none' && <span className="flex items-center gap-1 mt-1 text-xs text-mute"><Bell size={13} className="shrink-0" />{reminderLabel(t)}</span>}
       </button>
       <span className={'mt-1 shrink-0 font-mono text-sm ' + (t.done ? 'text-mute' : 'text-amb')}>+{num(value)} <Duk /></span>
       <Del name={t.title} onClick={onRemove} />

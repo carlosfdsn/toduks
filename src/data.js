@@ -1,3 +1,4 @@
+import { reminderMode, reminderOffset, reminderUnit } from './reminderRules.js';
 export const dayKey = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 export const timeKey = (d = new Date()) => `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
 export const validTime = (v) => typeof v === 'string' && /^(?:[01][0-9]|2[0-3]):[0-5][0-9]$/.test(v) ? v : '';
@@ -142,6 +143,9 @@ export function normalize(d) {
       deadlineTime: date(t.deadline) || t.repeat?.length ? validTime(t.deadlineTime) : '',
       remind: date(t.remind),
       remindTime: date(t.remind) ? validTime(t.remindTime) : '',
+      reminderMode: reminderMode(t),
+      reminderOffset: reminderOffset(t),
+      reminderUnit: reminderUnit(t),
       remindTimezone: validTimezone(t.remindTimezone),
       desc: str(t.desc),
       earned: Number.isFinite(t.earned) ? t.earned : null,

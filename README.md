@@ -51,7 +51,7 @@ Instead of only marking a task as complete, you earn duks based on its category,
 | Difficulty deciding what to do first | Priorities, deadlines, chronological sorting and manual ordering |
 | Large tasks feel overwhelming | Editable subtasks and progress indicators |
 | Inconsistent routines | Repeating tasks, a streak calendar and a consistency bonus |
-| Forgetting important activities | Scheduled email reminders, when the reminder service is running |
+| Forgetting important activities | Local Android and desktop browser notifications with configurable lead time |
 | Progress feels invisible | Balance, reward goals and transaction history |
 | Moving between devices | Account-based cloud sync, local cache and JSON backup |
 
@@ -121,7 +121,7 @@ You still decide whether and when to obtain the real-world reward.
 - View the complete description directly on the task card.
 - Set low, medium or high priority, with compact colored indicators.
 - Configure a deadline with optional hour and minute.
-- Schedule email reminders with optional hour and minute; select weekdays for recurring tasks.
+- Schedule notifications for a specific date and time or X minutes/hours before a task, including recurring tasks.
 - Filter all, pending and completed tasks.
 - Automatically group tasks by date and sort by date, time and then priority for ties. Tasks without a time come last on the same date.
 - Reorder manually within each date group using drag-and-drop, a 600 ms long press on touch screens, or keyboard/button controls. Manual reordering does not change deadlines or priority.
@@ -162,23 +162,21 @@ You still decide whether and when to obtain the real-world reward.
 | iPhone/iPad | Open in Safari, select Share → Add to Home Screen. |
 | Desktop | Use the installation option in a compatible browser such as Chrome or Edge. |
 
-The web app requires HTTPS for normal PWA installation on mobile. Installing the PWA or APK does not by itself start the email reminder backend. The GitHub APK is a debug build, not a published Google Play application.
+The web app requires HTTPS for normal PWA installation on mobile. For local notifications with the Android app closed, install the APK and grant permissions. The GitHub APK is a debug build, not a published Google Play application.
 
 ## Architecture and stack
 
-Toduks uses a React frontend, Supabase for authenticated cloud storage and a separate Python service for scheduled email delivery.
+Toduks uses React, Supabase for authenticated cloud storage, and local Android or browser notifications without a reminder backend.
 
 ```mermaid
 flowchart LR
     U[User] --> F["React / PWA / Android"]
     F <--> L[Local storage]
     F <--> S["Supabase Auth + PostgreSQL"]
-    F -->|"PUT /api/reminders"| API[FastAPI]
-    API -->|Verify access token| S
-    API <--> J["reminders.json"]
-    API --> W["Worker: checks every minute"]
-    W --> SMTP[SMTP email]
-    SMTP --> U
+    F --> N["Android local notifications"]
+    F --> B["Browser notifications"]
+    N --> U
+    B --> U
 ```
 
 | Layer | Technology | Responsibility |
@@ -189,7 +187,7 @@ flowchart LR
 | Authentication | Supabase Auth | Account and session management |
 | Cloud data | Supabase PostgreSQL / RLS | Per-user JSONB data and access control |
 | Local data | localStorage, service worker | Cached app and local data copy |
-| Reminders | Python, FastAPI, Uvicorn, SMTP | Reminder API, scheduling and email delivery |
+| Reminders | Capacitor Local Notifications, Notifications API | Native scheduling and browser notifications |
 | Mobile | Capacitor / Android | Android packaging |
 | Infrastructure | Docker Compose, Nginx, GitHub Actions | Self-hosting, reverse proxy, automated APK build |
 
@@ -199,7 +197,7 @@ Supabase stores one row per user in `public.toduks_data`, keyed by `user_id`, co
 
 The frontend saves a local copy and uploads changes after a short delay. If the network fails it retains pending changes and retries. This is snapshot synchronization rather than real-time per-record merging: editing the same data simultaneously on multiple devices can cause conflicts or overwrite an earlier snapshot.
 
-The reminder service independently stores reminders, recipient emails and sent keys in a JSON file. A separate persistent volume is configured for it in Docker Compose.
+Reminder settings are stored in synchronized tasks. Each device schedules its own notifications; no task emails or reminder backend are needed.
 
 ### Repository structure
 
@@ -210,6 +208,8 @@ toduks/
 │   ├── Auth.jsx          Authentication and password recovery
 │   ├── Task.jsx          Task cards, task editor and subtasks
 │   ├── data.js           Business rules and data normalization
+│   ├── reminderRules.js  Reminder scheduling rules
+│   ├── notifications.js Device notification delivery
 │   ├── touchReorder.js   Long-press task reordering
 │   ├── cloud.js          Local copy and cloud synchronization
 │   ├── supabase.js       Supabase client
@@ -223,16 +223,12 @@ toduks/
 │   └── ui.jsx            Shared UI components
 ├── public/               Logo, duks icon and PWA icons
 ├── landing/              Product landing page
-├── server/
-│   ├── main.py           Reminder API and scheduling worker
-│   ├── test_reminders.py Reminder scheduling tests
-│   ├── pyproject.toml    Python dependencies
-│   └── uv.lock           Locked Python dependencies
+├── tests/reminders.test.js  Reminder tests
 ├── tests/tasks.test.js   JavaScript business-rule tests
 ├── android/              Capacitor Android project
 ├── supabase.sql          Data table and RLS policies
 ├── supabase-account.sql  Account deletion function
-├── vite.config.js        Vite, PWA and development proxy
+├── vite.config.js        Vite and PWA
 ├── compose.yaml          Local Docker services
 └── .github/workflows/    Android APK automation
 ```
@@ -243,9 +239,7 @@ toduks/
 
 - Git.
 - Node.js 24 recommended (the version used in the Android CI workflow), plus npm.
-- Python 3.11+ and [uv](https://docs.astral.sh/uv/) if you need email reminders or Python tests.
 - A Supabase project.
-- An SMTP account and its app password for email reminders.
 - Docker and Docker Compose only if using containers.
 
 ### 1. Clone the repository
@@ -272,14 +266,12 @@ Linux/macOS/Git Bash:
 
 ```bash
 cp .env.example .env.local
-cp server/.env.example server/.env
 ```
 
 Windows PowerShell:
 
 ```powershell
 Copy-Item .env.example .env.local
-Copy-Item server/.env.example server/.env
 ```
 
 Fill in the variables with your project's values:
@@ -288,15 +280,8 @@ Fill in the variables with your project's values:
 | --- | --- | --- |
 | `.env.local` | `VITE_SUPABASE_URL` | Supabase project URL |
 | `.env.local` | `VITE_SUPABASE_PUBLISHABLE_KEY` | Public client key |
-| `server/.env` | `SUPABASE_URL` | Same project URL |
-| `server/.env` | `SUPABASE_PUBLISHABLE_KEY` | Same publishable key |
-| `server/.env` | `SMTP_USER` | Sender email |
-| `server/.env` | `SMTP_PASSWORD` | SMTP app password |
-| `server/.env` | `SMTP_HOST` | Optional, defaults to `smtp.gmail.com` (SSL port 465) |
-| `server/.env` | `SEND_HOUR` | Default hour for reminders without time (8) |
-| `server/.env` | `DB_PATH` | Optional path to the reminder JSON file |
 
-For Gmail, use an app password when supported by your account, not your ordinary account password. Do not commit these local configuration files.
+Do not commit local configuration files.
 
 ### 4. Start the frontend
 
@@ -306,28 +291,16 @@ npm run dev
 
 Open [localhost:5173](http://localhost:5173/). This is enough to use tasks and rewards once Supabase is configured.
 
-### 5. Start the reminder service (optional)
+### 5. Run with Docker
 
-In another terminal:
-
-```bash
-cd server
-uv sync --locked
-uv run --env-file .env uvicorn main:app --host 127.0.0.1 --port 8000
-```
-
-Vite's development proxy forwards `/api` requests to the local FastAPI service. The API authenticates a Supabase access token and derives the recipient from the authenticated user's email.
-
-### 6. Run with Docker
-
-After configuring both environment files:
+After configuring the environment file:
 
 ```bash
 docker compose --env-file .env.local up --build -d
 docker compose --env-file .env.local logs -f
 ```
 
-Open [localhost:5173](http://localhost:5173/). The Nginx frontend proxies `/api` to the reminder container. The default Docker time zone is `America/Sao_Paulo`; override it with `TZ` in `.env.local` if needed.
+Open [localhost:5173](http://localhost:5173/). Nginx serves the static frontend.
 
 Stop the services:
 
@@ -335,7 +308,6 @@ Stop the services:
 docker compose --env-file .env.local down
 ```
 
-The `reminders` Docker volume preserves reminder data across normal restarts. Do not remove it unless you intend to delete that data.
 
 ## Deployment and Android
 
@@ -348,7 +320,7 @@ npm run preview
 
 The frontend build is generated in `dist/`. Configure the two `VITE_SUPABASE_*` variables at build time. Serve the static output over HTTPS and ensure Supabase authentication redirect URLs match the published domain.
 
-The local preview is for checking the frontend build, not a production reminder service. A static hosting deployment alone does not run the FastAPI reminder worker. To enable email delivery in production, run that worker separately and route the frontend's `/api/reminders` path to it through a correctly configured reverse proxy.
+Static HTTPS hosting is sufficient for browser reminders while the tab remains open.
 
 ### Android development
 
@@ -367,7 +339,7 @@ On Windows, run `gradlew.bat assembleDebug` from the Android directory. The outp
 
 GitHub Actions builds and publishes an installable debug APK on selected changes to `main` or manual workflow runs. See [Android APK workflow](.github/workflows/android-apk.yml) and [Releases](https://github.com/carlosfdsn/toduks/releases). Configure GitHub repository variables for your own Supabase instance when building from a fork.
 
-The native wrapper uses the same web interface. The current relative reminder API path requires a reachable backend integration; a bundled APK does not automatically provide one.
+The native wrapper uses the same web interface and schedules Android system notifications. Notification permission is required; exact alarm permission improves timing.
 
 ## Tests
 
@@ -381,28 +353,24 @@ npm run build
 
 The Node test suite covers subtask CRUD, recurrence, automatic/manual ordering, time-field normalization, priority rewards, streak bonuses, balance reversals and legacy data compatibility.
 
-### Python reminder service
+### Reminder testing
 
-```bash
-cd server
-uv sync --locked
-uv run python -m unittest -v test_reminders
-```
+JavaScript tests cover custom reminders, minute/hour lead time, midnight crossings, recurrence, completion and legacy data.
 
-The Python tests exercise scheduling by minute and time zone, recurring dates, duplicate suppression, rescheduling, validation and legacy reminders. They use mocked stored data and do not send real emails.
-
-For manual verification, create a task, change its priority, complete and reopen it, reorder tasks, reload the application, and check the reward balance and persisted data. Verify real SMTP delivery separately on your configured server.
+Manual test: grant permission, create a task with a deadline and lead time, switch to a different browser tab on desktop and check the OS notification; on Android, test the APK with the screen locked. Edit or complete the task to verify rescheduling or cancellation.
 
 ## Security, privacy and limitations
 
-- Supabase Row Level Security restricts application-data rows to the authenticated owner. The publishable key is intended for client use; never expose a Supabase secret/service-role key or SMTP credentials.
+- Supabase Row Level Security restricts application-data rows to the authenticated owner. The publishable key is intended for client use; never expose a Supabase secret/service-role key.
 - Task and reward data are also cached locally on the device. Protect shared devices, sign out when appropriate and export backups before resetting data.
 - The current reward calculations run in the browser. Duks are not a tamper-proof financial ledger or a transferable currency.
 - Cloud sync writes snapshots, not a conflict-free collaborative database. Avoid simultaneous edits and keep backups.
 - Offline access requires a previously loaded app and locally available account data; first-time sign-in and cloud synchronization require connectivity.
 - The transaction history retains up to 200 entries. Export JSON for your own backups.
-- Reminders are currently **email-based**, not native push notifications. The FastAPI worker must stay online, have working SMTP credentials and receive the user's schedule. It checks every minute; delivery can occur shortly after the selected time. Older date-only reminders use the server's configured default hour. Missed one-time reminders can be sent when the server returns.
-- Timed email reminders use the device's time zone recorded when they are configured. The JSON reminder store and worker are intended for a small single-instance deployment, not a distributed scheduling service.
+- **Android:** the APK schedules local notifications even with the app closed, after opening and syncing tasks. Exact timing depends on system permissions and restrictions. Recurring tasks are scheduled up to 35 days ahead, with a limit of 450 pending notifications; open the app regularly.
+- **Desktop and PWA:** allow notifications and keep the tab open, including in the background. Without remote push, closing the tab or suspending the browser stops reminders; delivery may be delayed.
+- Lead time requires a deadline with a time (or recurring task time); custom reminders without a time use 08:00. Times follow the device clock. Each device may notify separately.
+- Stop any old deployed email reminder service; for Docker, use `docker compose --env-file .env.local up --build -d --remove-orphans`. Account confirmation and password recovery emails remain in Supabase.
 - A reward's real-world price is entered manually. Toduks does not automatically purchase rewards or transfer money.
 - No license file is currently included in the repository. Public visibility does not by itself establish permission to redistribute or relicense the code.
 
@@ -413,7 +381,7 @@ For manual verification, create a task, change its priority, complete and reopen
 | App cannot load data or sign in | Check the Supabase URL/key, email confirmation, schema and redirect configuration. |
 | Changes do not appear on another device | Reconnect, wait for synchronization, check the sync warning and export a backup if needed. |
 | Environment changes have no effect | Restart Vite for development or rebuild the deployed frontend. |
-| Email reminder not received | Confirm the reminder date/time, backend availability, `/api` routing, SMTP credentials and spam folder. Inspect server logs. |
+| Reminder not received | Check deadline and time, notification and alarm permissions, and whether the browser tab remains open. |
 | Account deletion requires setup | Apply `supabase-account.sql` to the configured project. |
 | PWA installation is unavailable | Use a compatible browser and HTTPS, and check whether the app is already installed. |
 | Android APK is outdated | Check the latest successful workflow and release; README-only changes do not trigger an APK rebuild. |

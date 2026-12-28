@@ -32,7 +32,7 @@ function useAction() {
 
 const check = ({ data, error }) => { if (error) throw error; return data; };
 
-export default function Profile({ userId, storageKey, hasReminders, unsaved, onLogout }) {
+export default function Profile({ userId, storageKey, unsaved, onLogout }) {
   const [user, setUser] = useState(null);
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
@@ -85,10 +85,7 @@ export default function Profile({ userId, storageKey, hasReminders, unsaved, onL
     if (!unsaved || confirm(tr("Há dados ainda não sincronizados neste navegador. Sair mesmo assim?"))) onLogout();
   };
   const deleteAccount = removal.run(async () => {
-    const { session: fresh } = await verify(deletePassword);
-    const cleared = await fetch('/api/reminders', { method: 'PUT', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + fresh.access_token }, body: '[]' })
-      .then((r) => r.ok, () => false);
-    if (!cleared && hasReminders && !confirm(tr("O servidor de e-mail não respondeu, então lembretes já agendados nele podem continuar saindo. Excluir a conta mesmo assim?"))) return;
+    await verify(deletePassword);
     const { error } = await supabase.rpc('delete_own_account');
     if (error?.code === 'PGRST202') return tr("Falta configurar: rode supabase-account.sql no SQL Editor.");
     if (error) throw error;
@@ -119,7 +116,7 @@ export default function Profile({ userId, storageKey, hasReminders, unsaved, onL
         {profile.status}
       </Panel>
 
-      <Panel title={tr("Alterar e-mail")} description={tr("Os lembretes vão para o e-mail da conta.")}>
+      <Panel title={tr("Alterar e-mail")}>
         <form onSubmit={saveEmail} className="space-y-2">
           <input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder={tr("Novo e-mail")} aria-label={tr("Novo e-mail")} autoComplete="email" className={textField} />
           <input type="password" required value={emailPassword} onChange={(e) => setEmailPassword(e.target.value)} placeholder={tr("Senha atual")} aria-label={tr("Senha atual para trocar e-mail")} autoComplete="current-password" className={textField} />
