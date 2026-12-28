@@ -202,7 +202,7 @@ flowchart LR
 | Local data | localStorage, service worker | Cached app and local data copy |
 | Reminders | Capacitor Local Notifications, Notifications API | Native scheduling and browser notifications |
 | Mobile | Capacitor / Android | Android packaging |
-| Infrastructure | Docker Compose, Nginx, GitHub Actions | Self-hosting, reverse proxy, automated APK build |
+| Infrastructure | Vercel, GitHub Actions | Static HTTPS hosting, automated APK build |
 
 ### Data and synchronization
 
@@ -254,7 +254,6 @@ toduks/
 ├── supabase.sql          Data table and RLS policies
 ├── supabase-account.sql  Account deletion function
 ├── vite.config.js        Vite and PWA
-├── compose.yaml          Local Docker services
 └── .github/workflows/    Android APK automation
 ```
 
@@ -265,7 +264,6 @@ toduks/
 - Git.
 - Node.js 24 recommended (the version used in the Android CI workflow), plus npm.
 - A Supabase project.
-- Docker and Docker Compose only if using containers.
 
 ### 1. Clone the repository
 
@@ -316,24 +314,6 @@ npm run dev
 
 Open [localhost:5173](http://localhost:5173/). This is enough to use tasks and rewards once Supabase is configured.
 
-### 5. Run with Docker
-
-After configuring the environment file:
-
-```bash
-docker compose --env-file .env.local up --build -d
-docker compose --env-file .env.local logs -f
-```
-
-Open [localhost:5173](http://localhost:5173/). Nginx serves the static frontend.
-
-Stop the services:
-
-```bash
-docker compose --env-file .env.local down
-```
-
-
 ## Deployment and Android
 
 ### Web deployment
@@ -343,7 +323,7 @@ npm run build
 npm run preview
 ```
 
-The frontend build is generated in `dist/`. Configure the two `VITE_SUPABASE_*` variables at build time. Serve the static output over HTTPS and ensure Supabase authentication redirect URLs match the published domain.
+The frontend build is generated in `dist/`. Use `npm run preview` only to verify the production build locally. For deployment, the app uses Vercel (Vite build command: `npm run build`; output: `dist`) or any static HTTPS host. Configure the two `VITE_SUPABASE_*` variables at build time and ensure Supabase authentication redirect URLs match the published domain. No container or application server is required.
 
 Static HTTPS hosting is sufficient for browser reminders while the tab remains open.
 
@@ -395,7 +375,7 @@ Manual test: grant permission, create a task with a deadline and lead time, swit
 - **Android:** the APK schedules local notifications even with the app closed, after opening and syncing tasks. Exact timing depends on system permissions and restrictions. Recurring tasks are scheduled up to 35 days ahead, with a limit of 450 pending notifications; open the app regularly.
 - **Desktop and PWA:** allow notifications and keep the tab open, including in the background. Without remote push, closing the tab or suspending the browser stops reminders; delivery may be delayed.
 - Lead time requires a deadline with a time (or recurring task time); custom reminders without a time use 08:00. Times follow the device clock. Each device may notify separately.
-- Stop any old deployed email reminder service; for Docker, use `docker compose --env-file .env.local up --build -d --remove-orphans`. Account confirmation and password recovery emails remain in Supabase.
+- Stop any old deployed email reminder service; it is no longer used. Account confirmation and password recovery emails remain in Supabase.
 - A reward's real-world price is entered manually. Toduks does not automatically purchase rewards or transfer money.
 - No license file is currently included in the repository. Public visibility does not by itself establish permission to redistribute or relicense the code.
 

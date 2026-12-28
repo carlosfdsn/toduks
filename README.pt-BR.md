@@ -202,7 +202,7 @@ flowchart LR
 | Dados locais | localStorage, service worker | Cache da aplicação e cópia local dos dados |
 | Lembretes | Capacitor Local Notifications, Notifications API | Agendamento nativo e notificações do navegador |
 | Mobile | Capacitor / Android | Empacotamento para Android |
-| Infraestrutura | Docker Compose, Nginx, GitHub Actions | Hospedagem própria, proxy reverso e compilação automática do APK |
+| Infraestrutura | Vercel, GitHub Actions | Hospedagem estática HTTPS e compilação automática do APK |
 
 ### Dados e sincronização
 
@@ -254,7 +254,6 @@ toduks/
 ├── supabase.sql          Tabela de dados e políticas RLS
 ├── supabase-account.sql  Função de exclusão de conta
 ├── vite.config.js        Vite e PWA
-├── compose.yaml          Serviços Docker locais
 └── .github/workflows/    Automação de APK Android
 ```
 
@@ -265,7 +264,6 @@ toduks/
 - Git.
 - Node.js 24 recomendado (versão utilizada no fluxo de CI do Android) e npm.
 - Um projeto Supabase.
-- Docker e Docker Compose apenas se utilizar contêineres.
 
 ### 1. Clonar o repositório
 
@@ -316,24 +314,6 @@ npm run dev
 
 Acesse [localhost:5173](http://localhost:5173/). Com o Supabase configurado, isso já permite utilizar tarefas e recompensas.
 
-### 5. Executar com Docker
-
-Depois de configurar o arquivo de ambiente:
-
-```bash
-docker compose --env-file .env.local up --build -d
-docker compose --env-file .env.local logs -f
-```
-
-Abra [localhost:5173](http://localhost:5173/). O Nginx serve o frontend estático.
-
-Para parar os serviços:
-
-```bash
-docker compose --env-file .env.local down
-```
-
-
 ## Publicação e Android
 
 ### Publicação web
@@ -343,7 +323,7 @@ npm run build
 npm run preview
 ```
 
-O build do frontend é gerado em `dist/`. Configure as duas variáveis `VITE_SUPABASE_*` durante a compilação. Publique os arquivos estáticos em HTTPS e garanta que as URLs de redirecionamento do Supabase correspondam ao domínio publicado.
+O build do frontend é gerado em `dist/`. Use `npm run preview` apenas para verificar localmente o build de produção. Para publicação, o app utiliza a Vercel (comando de build: `npm run build`; saída: `dist`) ou qualquer hospedagem estática HTTPS. Configure as duas variáveis `VITE_SUPABASE_*` durante a compilação e garanta que as URLs de redirecionamento do Supabase correspondam ao domínio publicado. Nenhum contêiner ou servidor de aplicação é necessário.
 
 A hospedagem estática em HTTPS é suficiente para os lembretes do navegador enquanto a aba permanece aberta.
 
@@ -396,7 +376,7 @@ Teste manual: conceda a permissão, crie uma tarefa com prazo e antecedência, d
 - **Android:** o APK agenda notificações locais mesmo com o app fechado, após abrir e sincronizar as tarefas. Alarmes exatos dependem das permissões e restrições do sistema. Tarefas recorrentes são agendadas por até 35 dias, com limite de 450 notificações pendentes; abra o app periodicamente.
 - **PC e PWA:** permita notificações e mantenha a aba aberta, mesmo em segundo plano. Sem push remoto, fechar a aba ou suspender o navegador interrompe os lembretes; a entrega pode atrasar.
 - A antecedência exige um prazo com horário (ou horário recorrente); lembretes personalizados sem horário usam 08:00. Os horários são locais ao dispositivo. Cada dispositivo pode notificar separadamente.
-- Se houver uma instalação antiga com o serviço de e-mail, pare esse serviço; para Docker, use `docker compose --env-file .env.local up --build -d --remove-orphans`. E-mails de confirmação de conta e recuperação de senha continuam no Supabase.
+- Se houver uma instalação antiga com o serviço de e-mail, pare esse serviço; ele não é mais utilizado. E-mails de confirmação de conta e recuperação de senha continuam no Supabase.
 - O preço real de cada recompensa é informado manualmente. O Toduks não compra automaticamente recompensas nem transfere dinheiro.
 - O repositório não possui atualmente um arquivo de licença. A visibilidade pública, por si só, não estabelece autorização para redistribuir o código ou licenciá-lo novamente.
 
