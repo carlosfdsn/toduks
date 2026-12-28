@@ -5,7 +5,7 @@ import confetti from 'canvas-confetti';
 import { supabase } from './supabase.js';
 import { useInitialData, useCloudSave } from './cloud.js';
 import { Streak, RepeatPicker } from './Streak.jsx';
-import { dayKey, isDone, isDue, uid, allCats, detect, worth, boost, bonusActive, toggleTask, setTaskCats, sortTasks, move } from './data.js';
+import { dayKey, isDone, isDue, uid, allCats, detect, worth, boost, bonusActive, toggleTask, setTaskCats, groupTasks, move } from './data.js';
 import { box, input, primary, num, Duk, card, Del, Chips, Planning, Section } from './ui.jsx';
 import Task from './Task.jsx';
 import History from './History.jsx';
@@ -191,7 +191,7 @@ function App({userId,onLogout,storageKey,initial}){
   };
 
   const list=tasks.map(t=>({...t,done:isDone(t,today),due:isDue(t,today)}));
-  const shown=sortTasks(list.filter(t=>filter==='Todas'||(filter==='Concluídas'?t.done:!t.done&&t.due)));
+  const shown=list.filter(t=>filter==='Todas'||(filter==='Concluídas'?t.done:!t.done&&t.due));
   const open=rewards.filter(r=>!r.redeemed), got=rewards.filter(r=>r.redeemed);
 
   return <MotionConfig reducedMotion={prefs.motion?'user':'always'}><div className="max-w-2xl mx-auto px-4">
@@ -246,11 +246,14 @@ function App({userId,onLogout,storageKey,initial}){
         </div>
         <ul className="space-y-2">
           <AnimatePresence initial={false}>
-          {shown.map(t=><Task key={t.id} t={t} cats={cats} today={today} offline={offline}
+          {groupTasks(shown,today).flatMap(([group,items])=>[
+            <motion.li layout key={group} initial={{opacity:0}} animate={{opacity:1}} exit={{opacity:0}} className={'px-1 pt-2 text-xs font-semibold uppercase tracking-wide '+(group==='Atrasadas'?'text-amb':'text-mute')}>{group}</motion.li>,
+            ...items.map(t=><Task key={t.id} t={t} cats={cats} today={today} offline={offline}
             value={t.done?t.earned??worth(t.cats,cats):boost(worth(t.cats,cats),bonus)}
             open={editing===t.id} onOpen={()=>setEditing(t.id)} onClose={()=>setEditing(null)}
             onToggle={e=>toggle(t.id,e)} onRemove={()=>remove('tasks',t.id)}
-            onPatch={p=>patchTask(t.id,p)} onCats={k=>changeCat(t.id,k)} onRepeat={v=>changeRepeat(t.id,v)}/>)}
+            onPatch={p=>patchTask(t.id,p)} onCats={k=>changeCat(t.id,k)} onRepeat={v=>changeRepeat(t.id,v)}/>),
+          ])}
           </AnimatePresence>
           {!shown.length&&<li className="text-sm text-mute py-6 text-center">Nenhuma tarefa neste filtro.</li>}
         </ul>

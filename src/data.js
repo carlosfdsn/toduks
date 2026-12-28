@@ -74,9 +74,6 @@ export function removeCat(d, id) {
   return { ...d, cats, tasks };
 }
 
-export const sortTasks = (list) => [...list].sort((a, b) =>
-  a.done - b.done || b.priority - a.priority || (a.deadline || '9999').localeCompare(b.deadline || '9999'));
-
 const isObj = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
 const str = (v) => (typeof v === 'string' ? v : '');
 const date = (v) => (/^\d{4}-\d{2}-\d{2}$/.test(str(v)) && !Number.isNaN(toDate(v).getTime()) ? v : '');
@@ -110,4 +107,35 @@ export function normalize(d) {
     cats: custom,
     history: list(d.history).filter((h) => str(h.id) && Number.isFinite(h.at) && Number.isFinite(h.amount) && typeof h.label === 'string').slice(0, 200),
   };
+}
+
+// próximo dia em que a tarefa acontece; '' = sem data
+const dateOf = (t, today) => {
+  if (!t.repeat?.length) return t.deadline || '';
+  for (let i = 0; i < 7; i++) if (isDue(t, shift(today, i))) return shift(today, i);
+  return '';
+};
+
+export const GROUPS = ['Atrasadas', 'Hoje', 'Esta semana', 'Próxima semana', 'Este mês', 'Próximo mês', 'Mais tarde', 'Sem data', 'Concluídas'];
+
+// a semana começa no domingo
+function groupOf(t, date, today) {
+  if (t.done) return 'Concluídas';
+  if (!date) return 'Sem data';
+  if (date < today) return 'Atrasadas';
+  if (date === today) return 'Hoje';
+  const saturday = shift(today, 6 - toDate(today).getDay());
+  if (date <= saturday) return 'Esta semana';
+  if (date <= shift(saturday, 7)) return 'Próxima semana';
+  const month = (key) => toDate(key).getFullYear() * 12 + toDate(key).getMonth();
+  const ahead = month(date) - month(today);
+  return ahead === 0 ? 'Este mês' : ahead === 1 ? 'Próximo mês' : 'Mais tarde';
+}
+
+// [[título, tarefas]], só com grupos não vazios; dentro de cada um, por data e depois prioridade
+export function groupTasks(list, today) {
+  const rows = list.map((t) => ({ t, date: dateOf(t, today) }))
+    .sort((a, b) => a.date.localeCompare(b.date) || b.t.priority - a.t.priority);
+  return GROUPS.map((name) => [name, rows.filter((r) => groupOf(r.t, r.date, today) === name).map((r) => r.t)])
+    .filter(([, tasks]) => tasks.length);
 }
