@@ -1,5 +1,7 @@
+import { setLanguage } from './i18n.js';
+
 const KEY = 'toduks:prefs';
-export const DEFAULTS = { theme: 'system', accent: 'amber', large: false, motion: true, confetti: true, sound: true, volume: 70, confirmDelete: false, priority: 1, streak: true };
+export const DEFAULTS = { language: 'pt', theme: 'system', accent: 'amber', large: false, motion: true, confetti: true, sound: true, volume: 70, confirmDelete: false, priority: 1, streak: true };
 export const ACCENTS = { amber: ['Âmbar', '#D97706'], blue: ['Azul', '#3B82F6'], green: ['Verde', '#10B981'], purple: ['Roxo', '#8B5CF6'], pink: ['Rosa', '#EC4899'] };
 
 export function loadPrefs() {
@@ -17,6 +19,7 @@ export const isDark = (theme) => (theme === 'system' ? matchMedia('(prefers-colo
 
 export function applyAppearance(prefs) {
   const root = document.documentElement;
+  setLanguage(prefs.language);
   const dark = isDark(prefs.theme);
   root.classList.toggle('dark', dark);
   root.dataset.accent = prefs.accent;

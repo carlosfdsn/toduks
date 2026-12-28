@@ -1,3 +1,4 @@
+import { t as tr, setLanguage, language } from './i18n.js';
 import { useState, useEffect, useRef } from 'react';
 import { Tag, Repeat, Sun, Moon, Plus, Check, Settings as Gear } from 'lucide-react';
 import { motion, AnimatePresence, MotionConfig, animate, useReducedMotion } from 'framer-motion';
@@ -16,10 +17,13 @@ import { loadPrefs, savePrefs, applyAppearance, isDark } from './prefs.js';
 const flip=(list,k)=>list.includes(k)?list.filter(x=>x!==k):[...list,k];
 const parseBRL=s=>{
   const t=s.replace(/[R$\s]/g,'');
-  const n=Number(t.includes(',')?t.replace(/\./g,'').replace(',','.'):/^\d{1,3}(\.\d{3})+$/.test(t)?t.replace(/\./g,''):t);
+  const comma=t.lastIndexOf(','), dot=t.lastIndexOf('.');
+  const decimal=comma>=0&&dot>=0?(comma>dot?',':'.'):comma>=0?',':dot>=0&&!/^\d{1,3}(\.\d{3})+$/.test(t)?'.':null;
+  const n=Number(decimal? t.replace(new RegExp(decimal==='.'?',':'\\.','g'),'').replace(decimal,'.') : t.replace(/[,.]/g,''));
   return Number.isFinite(n)&&n>0?Math.round(n*100)/100:null;
 };
 const toDuks=brl=>Math.round(brl*1000);
+const priceText=value=>value.toFixed(2).replace('.',language()==='en'?'.':',');
 
 // Ponto de integração com a API Python: retornar o preço em reais (number) ou null.
 async function fetchPrice(name){ return null; }
@@ -88,8 +92,8 @@ function Balance({value}){
 export default function Loader({userId,onLogout}){
   const key='toduks:v2:'+userId;
   const initial=useInitialData(key,userId);
-  if(initial.error)return <div className="p-6 space-y-3"><p>Não foi possível carregar seus dados.</p><button onClick={initial.retry} className={primary+' px-4 py-2'}>Tentar novamente</button> <button onClick={onLogout} className="underline text-sm">Sair</button></div>;
-  if(!initial.data)return <p className="p-6 text-mute">Carregando...</p>;
+  if(initial.error)return <div className="p-6 space-y-3"><p>{tr("Não foi possível carregar seus dados.")}</p><button onClick={initial.retry} className={primary+' px-4 py-2'}>{tr("Tentar novamente")}</button> <button onClick={onLogout} className="underline text-sm">{tr("Sair")}</button></div>;
+  if(!initial.data)return <p className="p-6 text-mute">{tr("Carregando...")}</p>;
   return <App userId={userId} onLogout={onLogout} storageKey={key} initial={initial}/>;
 }
 
@@ -97,7 +101,7 @@ function App({userId,onLogout,storageKey,initial}){
   const [data,setData]=useState(initial.data);
   const unsaved=useCloudSave(storageKey,userId,data,initial);
   const [prefs,setPrefs]=useState(loadPrefs);
-  const setPref=(k,v)=>setPrefs(p=>({...p,[k]:v}));
+  const setPref=(k,v)=>{if(k==='language')setLanguage(v);setPrefs(p=>({...p,[k]:v}))};
   const dark=isDark(prefs.theme);
   useEffect(()=>{
     savePrefs(prefs);
@@ -174,7 +178,7 @@ function App({userId,onLogout,storageKey,initial}){
     timer=setTimeout(sync,800);
     return ()=>{ctrl.abort();clearTimeout(timer)};
   },[reminders]);
-  const remove=(list,id)=>{if(prefs.confirmDelete&&!confirm('Remover este item?'))return;play('del');setData(d=>({...d,[list]:d[list].filter(x=>x.id!==id)}))};
+  const remove=(list,id)=>{if(prefs.confirmDelete&&!confirm(tr("Remover este item?")))return;play('del');setData(d=>({...d,[list]:d[list].filter(x=>x.id!==id)}))};
   const patchReward=(id,p)=>setData(d=>({...d,rewards:d.rewards.map(r=>r.id===id?{...r,...p}:r)}));
   const redeem=id=>{play('redeem');party({particleCount:180,spread:100,origin:{y:.7}});setData(d=>{
     const r=d.rewards.find(x=>x.id===id);
@@ -203,15 +207,15 @@ function App({userId,onLogout,storageKey,initial}){
           <Duk className="w-6 h-6"/>
           <Balance value={balance}/>
         </div>
-        <button onClick={toggleTheme} aria-label={dark?'Ativar modo claro':'Ativar modo escuro'} className={box+' h-11 w-11 grid place-items-center'}>
+        <button onClick={toggleTheme} aria-label={dark?tr("Ativar modo claro"):tr("Ativar modo escuro")} className={box+' h-11 w-11 grid place-items-center'}>
           {dark?<Sun size={18}/>:<Moon size={18}/>}
         </button>
-        <button onClick={()=>{play('toggle');setView('ajustes')}} aria-label="Configurações" aria-current={view==='ajustes'?'page':undefined} className={box+' h-11 w-11 grid place-items-center '+(view==='ajustes'?'!border-amb text-amb':'')}><Gear size={18}/></button>
+        <button onClick={()=>{play('toggle');setView('ajustes')}} aria-label={tr("Configurações")} aria-current={view==='ajustes'?'page':undefined} className={box+' h-11 w-11 grid place-items-center '+(view==='ajustes'?'!border-amb text-amb':'')}><Gear size={18}/></button>
       </div>
     </header>
     <Install className="mt-3 text-center" />
 
-    {unsaved&&<p role="alert" className="mt-3 text-sm text-amb">Sem sincronizar com a nuvem. Os dados estão salvos neste navegador.</p>}
+    {unsaved&&<p role="alert" className="mt-3 text-sm text-amb">{tr("Sem sincronizar com a nuvem. Os dados estão salvos neste navegador.")}</p>}
 
     {prefs.streak&&view!=='ajustes'&&<div className="mt-6"><Streak log={log} today={today}/></div>}
 
@@ -219,7 +223,7 @@ function App({userId,onLogout,storageKey,initial}){
       {[['tarefas','Tarefas'],['loja','Loja'],['historico','Histórico']].map(([id,label])=>
         <button key={id} onClick={()=>{if(view!==id){play('toggle');setView(id)}}} aria-current={view===id?'page':undefined} className="relative py-2 rounded-lg font-display font-semibold">
           {view===id&&<motion.span layoutId="tab" className="absolute inset-0 rounded-lg bg-line" transition={{type:'spring',stiffness:500,damping:35}}/>}
-          <span className="relative">{label}</span>
+          <span className="relative">{tr(label)}</span>
         </button>)}
     </nav>
 
@@ -228,28 +232,28 @@ function App({userId,onLogout,storageKey,initial}){
       <motion.div key={view} initial={{opacity:0,y:12}} animate={{opacity:1,y:0}} exit={{opacity:0,y:-12}} transition={{duration:.18}}>
       {view==='tarefas'?
       <section className="space-y-4 min-w-0">
-        <h2 className="font-display text-xl font-bold">Tarefas</h2>
+        <h2 className="font-display text-xl font-bold">{tr("Tarefas")}</h2>
         <form onSubmit={e=>{e.preventDefault();addTask()}} className={box+' flex gap-2 p-1.5 pl-4 focus-within:!border-amb'}>
-          <input className={input+' flex-1'} value={title} onChange={e=>{setTitle(e.target.value);if(!e.target.value)setPicked(null)}} placeholder="O que precisa ser feito?" aria-label="Nova tarefa"/>
-          <button disabled={!selected.length||!title.trim()} aria-label="Adicionar tarefa" className={primary+' p-2'}><Plus size={20}/></button>
+          <input className={input+' flex-1'} value={title} onChange={e=>{setTitle(e.target.value);if(!e.target.value)setPicked(null)}} placeholder={tr("O que precisa ser feito?")} aria-label={tr("Nova tarefa")}/>
+          <button disabled={!selected.length||!title.trim()} aria-label={tr("Adicionar tarefa")} className={primary+' p-2'}><Plus size={20}/></button>
         </form>
         {title.trim()&&<div className={box+' p-4 space-y-5'}>
           <Planning priority={priority} deadline={deadline} showDeadline={!repeat.length} onPriority={setPriority} onDeadline={setDeadline}/>
-          <Section icon={Tag} title="Categorias"><Chips cats={cats} selected={selected} onToggle={k=>setPicked(flip(selected,k))}/></Section>
-          <Section icon={Repeat} title="Repetir"><RepeatPicker value={repeat} onChange={setRepeat}/></Section>
+          <Section icon={Tag} title={tr("Categorias")}><Chips cats={cats} selected={selected} onToggle={k=>setPicked(flip(selected,k))}/></Section>
+          <Section icon={Repeat} title={tr("Repetir")}><RepeatPicker value={repeat} onChange={setRepeat}/></Section>
           <div className="flex items-center justify-between gap-3 border-t border-line pt-4">
-            <p className="text-sm text-mute">{selected.length?<>Vale <span className="font-mono text-amb">+{num(boost(worth(selected,cats),bonus))} <Duk/></span>{selected.length>1&&' (maior categoria)'}</>:'Escolha pelo menos uma categoria.'}</p>
-            <button type="button" onClick={addTask} disabled={!selected.length} className={primary+' px-4 py-2 text-sm shrink-0'}>Adicionar</button>
+            <p className="text-sm text-mute">{selected.length?<>{tr("Vale")} <span className="font-mono text-amb">+{num(boost(worth(selected,cats),bonus))} <Duk/></span>{selected.length>1&&tr(" (maior categoria)")}</>:tr("Escolha pelo menos uma categoria.")}</p>
+            <button type="button" onClick={addTask} disabled={!selected.length} className={primary+' px-4 py-2 text-sm shrink-0'}>{tr("Adicionar")}</button>
           </div>
         </div>}
-        {bonus&&<p className="text-sm text-amb">Bônus de sequência ativo: +10% duks</p>}
+        {bonus&&<p className="text-sm text-amb">{tr("Bônus de sequência ativo: +10% duks")}</p>}
         <div className="flex gap-1 text-sm">
-          {['Todas','Pendentes','Concluídas'].map(f=><button key={f} onClick={()=>setFilter(f)} aria-pressed={filter===f} className={'px-3 py-1.5 rounded-lg '+(filter===f?'bg-line':'text-mute')}>{f}</button>)}
+          {['Todas','Pendentes','Concluídas'].map(f=><button key={f} onClick={()=>setFilter(f)} aria-pressed={filter===f} className={'px-3 py-1.5 rounded-lg '+(filter===f?'bg-line':'text-mute')}>{tr(f)}</button>)}
         </div>
         <ul className="space-y-2">
           <AnimatePresence initial={false}>
           {groupTasks(shown,today).flatMap(([group,items])=>[
-            <motion.li layout key={group} initial={{opacity:0}} animate={{opacity:1}} exit={{opacity:0}} className={'px-1 pt-2 text-xs font-semibold uppercase tracking-wide '+(group==='Atrasadas'?'text-amb':'text-mute')}>{group}</motion.li>,
+            <motion.li layout key={group} initial={{opacity:0}} animate={{opacity:1}} exit={{opacity:0}} className={'px-1 pt-2 text-xs font-semibold uppercase tracking-wide '+(group==='Atrasadas'?'text-amb':'text-mute')}>{tr(group)}</motion.li>,
             ...items.map(t=><Task key={t.id} t={t} cats={cats} today={today} offline={offline}
             value={t.done?t.earned??worth(t.cats,cats):boost(worth(t.cats,cats),bonus)}
             open={editing===t.id} onOpen={()=>setEditing(t.id)} onClose={()=>setEditing(null)}
@@ -257,16 +261,16 @@ function App({userId,onLogout,storageKey,initial}){
             onPatch={p=>patchTask(t.id,p)} onCats={k=>changeCat(t.id,k)} onRepeat={v=>changeRepeat(t.id,v)}/>),
           ])}
           </AnimatePresence>
-          {!shown.length&&<li className="text-sm text-mute py-6 text-center">Nenhuma tarefa neste filtro.</li>}
+          {!shown.length&&<li className="text-sm text-mute py-6 text-center">{tr("Nenhuma tarefa neste filtro.")}</li>}
         </ul>
       </section>
       :view==='loja'?
       <section className="space-y-4 min-w-0">
-        <h2 className="font-display text-xl font-bold">Loja de recompensas</h2>
+        <h2 className="font-display text-xl font-bold">{tr("Loja de recompensas")}</h2>
         <form onSubmit={addReward} className={box+' flex gap-2 p-1.5 pl-4 focus-within:!border-amb'}>
-          <input className={input+' flex-1'} value={item} onChange={e=>setItem(e.target.value)} placeholder="O que você quer?" aria-label="Item desejado"/>
-          <input className={input+' w-24 font-mono border-l border-line pl-3'} value={price} onChange={e=>setPrice(e.target.value)} inputMode="decimal" placeholder="R$" aria-label="Valor em reais"/>
-          <button disabled={!item.trim()||!parseBRL(price)} aria-label="Adicionar recompensa" className={primary+' p-2'}><Plus size={20}/></button>
+          <input className={input+' flex-1'} value={item} onChange={e=>setItem(e.target.value)} placeholder={tr("O que você quer?")} aria-label={tr("Item desejado")}/>
+          <input className={input+' w-24 font-mono border-l border-line pl-3'} value={price} onChange={e=>setPrice(e.target.value)} inputMode="decimal" placeholder="R$" aria-label={tr("Valor em reais")}/>
+          <button disabled={!item.trim()||!parseBRL(price)} aria-label={tr("Adicionar recompensa")} className={primary+' p-2'}><Plus size={20}/></button>
         </form>
         <ul className="space-y-2">
           <AnimatePresence initial={false}>
@@ -276,9 +280,9 @@ function App({userId,onLogout,storageKey,initial}){
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0">
                   <p className="font-medium break-words">{r.name}</p>
-                  <label className="text-sm text-mute font-mono">R$ <input key={r.price} defaultValue={r.price.toFixed(2).replace('.',',')} inputMode="decimal" aria-label={'Preço de '+r.name}
+                  <label className="text-sm text-mute font-mono">R$ <input key={r.price} defaultValue={priceText(r.price)} inputMode="decimal" aria-label={tr("Preço de ")+r.name}
                     onKeyDown={e=>e.key==='Enter'&&e.target.blur()}
-                    onBlur={e=>{const v=parseBRL(e.target.value);v?patchReward(r.id,{price:v}):e.target.value=r.price.toFixed(2).replace('.',',')}}
+                    onBlur={e=>{const v=parseBRL(e.target.value);v?patchReward(r.id,{price:v}):e.target.value=priceText(r.price)}}
                     className="w-24 bg-transparent border-b border-dashed border-line focus:border-amb outline-none"/></label>
                 </div>
                 <div className="flex items-center gap-1">
@@ -286,20 +290,20 @@ function App({userId,onLogout,storageKey,initial}){
                   <Del name={r.name} onClick={()=>remove('rewards',r.id)}/>
                 </div>
               </div>
-              <div role="progressbar" aria-label={'Progresso de '+r.name} aria-valuenow={Math.floor(pct)} aria-valuemin={0} aria-valuemax={100} className="h-2 rounded-full bg-line overflow-hidden">
+              <div role="progressbar" aria-label={tr("Progresso de ")+r.name} aria-valuenow={Math.floor(pct)} aria-valuemin={0} aria-valuemax={100} className="h-2 rounded-full bg-line overflow-hidden">
                 <motion.div className="h-full bg-amb" initial={{width:0}} animate={{width:pct+'%'}} transition={{type:'spring',stiffness:80,damping:18}}/>
               </div>
               <div className="flex items-center justify-between gap-3">
-                <span className="text-xs text-mute">{balance>=cost?'Pronto para resgatar':<span>Faltam <span className="font-mono">{num(cost-balance)}</span> <Duk className="w-3.5 h-3.5"/></span>}</span>
-                <button onClick={()=>redeem(r.id)} disabled={balance<cost} className={primary+' px-4 py-1.5 text-sm'}>Resgatar</button>
+                <span className="text-xs text-mute">{balance>=cost?tr("Pronto para resgatar"):<span>{tr("Faltam")} <span className="font-mono">{num(cost-balance)}</span> <Duk className="w-3.5 h-3.5"/></span>}</span>
+                <button onClick={()=>redeem(r.id)} disabled={balance<cost} className={primary+' px-4 py-1.5 text-sm'}>{tr("Resgatar")}</button>
               </div>
             </motion.li>;
           })}
           </AnimatePresence>
-          {!open.length&&<li className="text-sm text-mute py-6 text-center">Adicione algo que você quer conquistar.</li>}
+          {!open.length&&<li className="text-sm text-mute py-6 text-center">{tr("Adicione algo que você quer conquistar.")}</li>}
         </ul>
         {!!got.length&&<div className="text-sm text-mute">
-          <h3 className="mb-1">Resgatados</h3>
+          <h3 className="mb-1">{tr("Resgatados")}</h3>
           {got.map(r=><div key={r.id} className="flex items-center gap-2"><Check size={14}/><span className="flex-1">{r.name}</span><span className="font-mono">-{num(toDuks(r.price))} <Duk className="w-3.5 h-3.5"/></span><Del name={r.name} onClick={()=>remove('rewards',r.id)}/></div>)}
         </div>}
       </section>

@@ -7,9 +7,9 @@ export const isSubDone = (t, s, today) => (t.repeat?.length ? s.doneOn === today
 export const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 
 export const DEFAULT_CATS = {
-  trabalho: { label: 'Trabalho', duks: 600, words: 'trabalho reuniao relatorio cliente email projeto apresentacao deploy planilha proposta contrato sprint chefe chamado glpi' },
-  estudos: { label: 'Estudos', duks: 400, words: 'estudar estudo ler leitura curso aula prova revisar exercicio livro capitulo ingles faculdade artigo resumo tcc ctf portswigger' },
-  pessoal: { label: 'Pessoal', duks: 150, words: 'academia treino correr mercado limpar lavar cozinhar medico dentista casa comprar pagar conta meditar arrumar cachorro farmacia caminhar' },
+  trabalho: { label: 'Trabalho', duks: 600, words: 'trabalho reuniao relatorio cliente email projeto apresentacao deploy planilha proposta contrato sprint chefe chamado glpi work meeting report client project presentation spreadsheet proposal contract manager' },
+  estudos: { label: 'Estudos', duks: 400, words: 'estudar estudo ler leitura curso aula prova revisar exercicio livro capitulo ingles faculdade artigo resumo tcc ctf portswigger study studying read reading course class exam review exercise book chapter college article' },
+  pessoal: { label: 'Pessoal', duks: 150, words: 'academia treino correr mercado limpar lavar cozinhar medico dentista casa comprar pagar conta meditar arrumar cachorro farmacia caminhar gym workout run groceries clean wash cook doctor dentist home buy pay bill meditate tidy dog walk' },
 };
 export const PRIORITIES = ['Baixa', 'Média', 'Alta'];
 export const STREAK_DAYS = 7;

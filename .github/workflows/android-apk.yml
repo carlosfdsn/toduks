@@ -52,6 +52,6 @@ jobs:
           gh release create "android-${GITHUB_SHA:0:7}" \
             toduks-android.apk \
             --target "$GITHUB_SHA" \
-            --title "Toduks para Android" \
-            --notes "APK Android para instalação direta. Abra o arquivo no celular para instalar." \
+            --title "Toduks for Android" \
+            --notes "Installable Android APK. Open the file on your phone to install Toduks." \
             --latest

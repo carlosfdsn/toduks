@@ -1,3 +1,4 @@
+import { t as tr, locale } from './i18n.js';
 import { useState, useEffect } from 'react';
 import { supabase } from './supabase.js';
 import { Panel, textField, primary, secondary, danger } from './ui.jsx';
@@ -9,7 +10,7 @@ const ERRORS = {
   email_exists: 'Esse e-mail já está em uso.',
   over_email_send_rate_limit: 'Muitos e-mails enviados. Tente mais tarde.',
 };
-const explain = (error) => ERRORS[error.code] ?? 'Não foi possível continuar. Verifique a conexão e tente novamente.';
+const explain = (error) => tr(ERRORS[error.code] ?? 'Não foi possível continuar. Verifique a conexão e tente novamente.');
 
 function useAction() {
   const [busy, setBusy] = useState(false);
@@ -58,38 +59,38 @@ export default function Profile({ userId, storageKey, hasReminders, unsaved, onL
 
   const saveName = profile.run(async () => {
     setUser(check(await supabase.auth.updateUser({ data: { name: name.trim() } })).user);
-    return 'Nome salvo.';
+    return tr("Nome salvo.");
   });
   const saveEmail = mail.run(async () => {
     await verify(emailPassword);
     check(await supabase.auth.updateUser({ email }, { emailRedirectTo: location.origin }));
     setEmail('');
     setEmailPassword('');
-    return 'Pedido enviado. Confira o e-mail atual e o novo para confirmar.';
+    return tr("Pedido enviado. Confira o e-mail atual e o novo para confirmar.");
   });
   const savePassword = pass.run(async () => {
-    if (next !== repeat) return 'As senhas não são iguais.';
+    if (next !== repeat) return tr("As senhas não são iguais.");
     await verify(current);
     check(await supabase.auth.updateUser({ password: next }));
     setCurrent('');
     setNext('');
     setRepeat('');
-    return 'Senha alterada.';
+    return tr("Senha alterada.");
   });
   const signOutOthers = session.run(async () => {
     check(await supabase.auth.signOut({ scope: 'others' }));
-    return 'Sessões dos outros aparelhos encerradas.';
+    return tr("Sessões dos outros aparelhos encerradas.");
   });
   const logout = () => {
-    if (!unsaved || confirm('Há dados ainda não sincronizados neste navegador. Sair mesmo assim?')) onLogout();
+    if (!unsaved || confirm(tr("Há dados ainda não sincronizados neste navegador. Sair mesmo assim?"))) onLogout();
   };
   const deleteAccount = removal.run(async () => {
     const { session: fresh } = await verify(deletePassword);
     const cleared = await fetch('/api/reminders', { method: 'PUT', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + fresh.access_token }, body: '[]' })
       .then((r) => r.ok, () => false);
-    if (!cleared && hasReminders && !confirm('O servidor de e-mail não respondeu, então lembretes já agendados nele podem continuar saindo. Excluir a conta mesmo assim?')) return;
+    if (!cleared && hasReminders && !confirm(tr("O servidor de e-mail não respondeu, então lembretes já agendados nele podem continuar saindo. Excluir a conta mesmo assim?"))) return;
     const { error } = await supabase.rpc('delete_own_account');
-    if (error?.code === 'PGRST202') return 'Falta configurar: rode supabase-account.sql no SQL Editor.';
+    if (error?.code === 'PGRST202') return tr("Falta configurar: rode supabase-account.sql no SQL Editor.");
     if (error) throw error;
     try {
       [storageKey, storageKey + ':dirty', 'toduks:user'].forEach((k) => localStorage.removeItem(k));
@@ -97,59 +98,59 @@ export default function Profile({ userId, storageKey, hasReminders, unsaved, onL
     await supabase.auth.signOut({ scope: 'local' });
   });
 
-  if (!user) return <Panel title="Perfil" description="Conecte-se à internet para gerenciar sua conta."><button type="button" onClick={logout} className={secondary}>Sair</button></Panel>;
+  if (!user) return <Panel title={tr("Perfil")} description={tr("Conecte-se à internet para gerenciar sua conta.")}><button type="button" onClick={logout} className={secondary}>{tr("Sair")}</button></Panel>;
 
   return (
     <>
       <div className="flex items-center gap-3">
         <span className="w-12 h-12 shrink-0 rounded-full bg-amb text-[#111113] grid place-items-center font-display text-xl font-bold uppercase">{(user.user_metadata?.name || user.email || userId)[0]}</span>
         <div className="min-w-0">
-          <p className="font-medium truncate">{user.user_metadata?.name || 'Sem nome'}</p>
+          <p className="font-medium truncate">{user.user_metadata?.name || tr("Sem nome")}</p>
           <p className="text-sm text-mute truncate">{user.email}</p>
-          {user.created_at && <p className="text-xs text-mute">Conta criada em {new Date(user.created_at).toLocaleDateString('pt-BR')}</p>}
+          {user.created_at && <p className="text-xs text-mute">{tr("Conta criada em")} {new Date(user.created_at).toLocaleDateString(locale())}</p>}
         </div>
       </div>
 
-      <Panel title="Nome de exibição">
+      <Panel title={tr("Nome de exibição")}>
         <form onSubmit={saveName} className="flex gap-2">
-          <input value={name} onChange={(e) => setName(e.target.value)} maxLength={60} aria-label="Nome de exibição" autoComplete="name" className={textField} />
-          <button disabled={profile.busy} className={primary + ' px-4 text-sm'}>Salvar</button>
+          <input value={name} onChange={(e) => setName(e.target.value)} maxLength={60} aria-label={tr("Nome de exibição")} autoComplete="name" className={textField} />
+          <button disabled={profile.busy} className={primary + ' px-4 text-sm'}>{tr("Salvar")}</button>
         </form>
         {profile.status}
       </Panel>
 
-      <Panel title="Alterar e-mail" description="Os lembretes vão para o e-mail da conta.">
+      <Panel title={tr("Alterar e-mail")} description={tr("Os lembretes vão para o e-mail da conta.")}>
         <form onSubmit={saveEmail} className="space-y-2">
-          <input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder="Novo e-mail" aria-label="Novo e-mail" autoComplete="email" className={textField} />
-          <input type="password" required value={emailPassword} onChange={(e) => setEmailPassword(e.target.value)} placeholder="Senha atual" aria-label="Senha atual para trocar e-mail" autoComplete="current-password" className={textField} />
-          <button disabled={mail.busy} className={secondary}>Alterar e-mail</button>
+          <input type="email" required value={email} onChange={(e) => setEmail(e.target.value)} placeholder={tr("Novo e-mail")} aria-label={tr("Novo e-mail")} autoComplete="email" className={textField} />
+          <input type="password" required value={emailPassword} onChange={(e) => setEmailPassword(e.target.value)} placeholder={tr("Senha atual")} aria-label={tr("Senha atual para trocar e-mail")} autoComplete="current-password" className={textField} />
+          <button disabled={mail.busy} className={secondary}>{tr("Alterar e-mail")}</button>
         </form>
         {mail.status}
       </Panel>
 
-      <Panel title="Alterar senha">
+      <Panel title={tr("Alterar senha")}>
         <form onSubmit={savePassword} className="space-y-2">
-          <input type="password" required value={current} onChange={(e) => setCurrent(e.target.value)} placeholder="Senha atual" aria-label="Senha atual" autoComplete="current-password" className={textField} />
-          <input type="password" required minLength={8} value={next} onChange={(e) => setNext(e.target.value)} placeholder="Nova senha (mínimo 8)" aria-label="Nova senha" autoComplete="new-password" className={textField} />
-          <input type="password" required minLength={8} value={repeat} onChange={(e) => setRepeat(e.target.value)} placeholder="Repita a nova senha" aria-label="Repita a nova senha" autoComplete="new-password" className={textField} />
-          <button disabled={pass.busy} className={secondary}>Alterar senha</button>
+          <input type="password" required value={current} onChange={(e) => setCurrent(e.target.value)} placeholder={tr("Senha atual")} aria-label={tr("Senha atual")} autoComplete="current-password" className={textField} />
+          <input type="password" required minLength={8} value={next} onChange={(e) => setNext(e.target.value)} placeholder={tr("Nova senha (mínimo 8)")} aria-label={tr("Nova senha")} autoComplete="new-password" className={textField} />
+          <input type="password" required minLength={8} value={repeat} onChange={(e) => setRepeat(e.target.value)} placeholder={tr("Repita a nova senha")} aria-label={tr("Repita a nova senha")} autoComplete="new-password" className={textField} />
+          <button disabled={pass.busy} className={secondary}>{tr("Alterar senha")}</button>
         </form>
         {pass.status}
       </Panel>
 
-      <Panel title="Sessões">
+      <Panel title={tr("Sessões")}>
         <div className="flex flex-wrap gap-2">
-          <button type="button" onClick={logout} className={secondary}>Sair deste aparelho</button>
-          <button type="button" onClick={signOutOthers} disabled={session.busy} className={secondary}>Sair dos outros aparelhos</button>
+          <button type="button" onClick={logout} className={secondary}>{tr("Sair deste aparelho")}</button>
+          <button type="button" onClick={signOutOthers} disabled={session.busy} className={secondary}>{tr("Sair dos outros aparelhos")}</button>
         </div>
         {session.status}
       </Panel>
 
-      <Panel title="Excluir conta" description="Apaga a conta e todos os dados. Não dá para desfazer.">
+      <Panel title={tr("Excluir conta")} description={tr("Apaga a conta e todos os dados. Não dá para desfazer.")}>
         <form onSubmit={deleteAccount} className="space-y-2">
-          <input type="password" required value={deletePassword} onChange={(e) => setDeletePassword(e.target.value)} placeholder="Senha atual" aria-label="Senha atual para excluir" autoComplete="current-password" className={textField} />
-          <input value={confirmation} onChange={(e) => setConfirmation(e.target.value)} placeholder="Digite EXCLUIR" aria-label="Digite EXCLUIR" className={textField} />
-          <button disabled={removal.busy || confirmation !== 'EXCLUIR'} className={danger}>Excluir minha conta</button>
+          <input type="password" required value={deletePassword} onChange={(e) => setDeletePassword(e.target.value)} placeholder={tr("Senha atual")} aria-label={tr("Senha atual para excluir")} autoComplete="current-password" className={textField} />
+          <input value={confirmation} onChange={(e) => setConfirmation(e.target.value)} placeholder={tr("Digite EXCLUIR")} aria-label={tr("Digite EXCLUIR")} className={textField} />
+          <button disabled={removal.busy || confirmation !== 'EXCLUIR'} className={danger}>{tr("Excluir minha conta")}</button>
         </form>
         {removal.status}
       </Panel>

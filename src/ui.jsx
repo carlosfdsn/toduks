@@ -1,3 +1,4 @@
+import { t as tr, locale, translatedCategory } from './i18n.js';
 import { motion } from 'framer-motion';
 import { Trash2, Check, Flag, CalendarDays, Bell, X } from 'lucide-react';
 import { dayKey, shift, PRIORITIES } from './data.js';
@@ -6,22 +7,22 @@ export const box = 'bg-card border border-line rounded-xl';
 export const input = 'min-w-0 bg-transparent focus-visible:!outline-none text-[15px] placeholder:text-mute';
 export const field = 'bg-bg border border-line rounded-lg px-2 py-1 text-fg';
 export const primary = 'rounded-lg bg-amb text-[#111113] font-medium disabled:opacity-30 disabled:cursor-not-allowed';
-export const num = (n) => n.toLocaleString('pt-BR');
+export const num = (n) => n.toLocaleString(locale());
 // Moeda do app. O alt faz o leitor de tela falar "duks" depois do valor.
 export const Duk = ({ className = 'w-4 h-4' }) => <img src="/duk.svg" alt="duks" title="duks" className={'inline-block shrink-0 align-[-0.15em] ' + className} />;
-export const brDate = (k) => k.split('-').reverse().join('/');
-export const Del = ({ onClick, name }) => <button type="button" onClick={onClick} aria-label={'Remover ' + name} className="p-1.5 rounded-md text-mute hover:text-fg"><Trash2 size={16} /></button>;
+export const brDate = (k) => new Date(k + 'T12:00').toLocaleDateString(locale());
+export const Del = ({ onClick, name }) => <button type="button" onClick={onClick} aria-label={tr("Remover ") + name} className="p-1.5 rounded-md text-mute hover:text-fg"><Trash2 size={16} /></button>;
 export const card = { layout: true, initial: { opacity: 0, y: -12, scale: .96 }, animate: { opacity: 1, y: 0, scale: 1 }, exit: { opacity: 0, x: 60, transition: { duration: .2 } }, transition: { type: 'spring', stiffness: 400, damping: 30 } };
 
 export function Chips({ cats, selected, onToggle }) {
   return (
-    <div className="flex flex-wrap gap-2" role="group" aria-label="Categorias">
+    <div className="flex flex-wrap gap-2" role="group" aria-label={tr("Categorias")}>
       {Object.entries(cats).map(([k, c]) => {
         const on = selected.includes(k);
         return (
           <motion.button type="button" key={k} whileTap={{ scale: .92 }} aria-pressed={on} onClick={() => onToggle(k)}
             className={'flex items-center gap-1.5 px-3 py-1.5 rounded-full border text-sm ' + (on ? 'border-amb bg-amb text-[#111113] font-semibold' : 'border-line bg-card text-mute')}>
-            {on && <Check size={14} />}{c.label} <span className="inline-flex items-center gap-1 font-mono text-xs">+{c.duks}<Duk className="w-3.5 h-3.5" /></span>
+            {on && <Check size={14} />}{translatedCategory(k, c)} <span className="inline-flex items-center gap-1 font-mono text-xs">+{c.duks}<Duk className="w-3.5 h-3.5" /></span>
           </motion.button>
         );
       })}
@@ -51,9 +52,9 @@ function DateField({ icon, title, value, min, onChange }) {
       <input type="date" aria-label={title} min={min} value={value} onClick={openPicker} onChange={(e) => onChange(e.target.value)}
         className={'w-full h-11 bg-bg border rounded-xl px-3 text-sm cursor-pointer focus:border-amb ' + (value ? 'border-amb text-fg' : 'border-line text-mute')} />
       <div className="flex gap-1.5">
-        <button type="button" onClick={() => onChange(today)} className={quick}>Hoje</button>
-        <button type="button" onClick={() => onChange(shift(today, 1))} className={quick}>Amanhã</button>
-        {value && <button type="button" onClick={() => onChange('')} aria-label={'Limpar: ' + title} className={quick + ' ml-auto flex items-center gap-1'}><X size={12} />Limpar</button>}
+        <button type="button" onClick={() => onChange(today)} className={quick}>{tr("Hoje")}</button>
+        <button type="button" onClick={() => onChange(shift(today, 1))} className={quick}>{tr("Amanhã")}</button>
+        {value && <button type="button" onClick={() => onChange('')} aria-label={tr("Limpar: ") + title} className={quick + ' ml-auto flex items-center gap-1'}><X size={12} />{tr("Limpar")}</button>}
       </div>
     </Section>
   );
@@ -64,19 +65,19 @@ const DOTS = ['bg-mute', 'bg-amb', 'bg-red-500'];
 export function Planning({ priority, deadline, remind, showDeadline, onPriority, onDeadline, onRemind }) {
   return (
     <div className="space-y-4">
-      <Section icon={Flag} title="Prioridade">
-        <div className="grid grid-cols-3 gap-1 p-1 rounded-xl border border-line bg-bg" role="radiogroup" aria-label="Prioridade">
+      <Section icon={Flag} title={tr("Prioridade")}>
+        <div className="grid grid-cols-3 gap-1 p-1 rounded-xl border border-line bg-bg" role="radiogroup" aria-label={tr("Prioridade")}>
           {PRIORITIES.map((name, i) => (
             <button type="button" role="radio" aria-checked={priority === i} key={name} onClick={() => onPriority(i)}
               className={'flex items-center justify-center gap-2 h-9 rounded-lg text-sm ' + (priority === i ? 'bg-card border border-line font-semibold shadow-sm' : 'text-mute hover:text-fg')}>
-              <span className={'w-2 h-2 rounded-full ' + DOTS[i]} />{name}
+              <span className={'w-2 h-2 rounded-full ' + DOTS[i]} />{tr(name)}
             </button>
           ))}
         </div>
       </Section>
       <div className="grid gap-4 sm:grid-cols-2">
-        {showDeadline && <DateField icon={CalendarDays} title="Vencimento" value={deadline} onChange={onDeadline} />}
-        {onRemind && <DateField icon={Bell} title="Lembrete por e-mail" value={remind} min={dayKey()} onChange={onRemind} />}
+        {showDeadline && <DateField icon={CalendarDays} title={tr("Vencimento")} value={deadline} onChange={onDeadline} />}
+        {onRemind && <DateField icon={Bell} title={tr("Lembrete por e-mail")} value={remind} min={dayKey()} onChange={onRemind} />}
       </div>
     </div>
   );
