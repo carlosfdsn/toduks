@@ -15,8 +15,8 @@ test('quick task understands Portuguese and English dates, times and priority',(
  assert.equal(parseQuickTask('Reunião 25h',today).invalid,true);
  assert.equal(parseQuickTask('Reunião 31/02',today).invalid,true);
 });
-test('calendar has 42 month cells or seven week cells, handles deadlines and recurring weekdays',()=>{
- assert.equal(calendarDays(today).length,42);
+test('calendar has the required month cells or seven week cells, handles deadlines and recurring weekdays',()=>{
+ assert.equal(calendarDays(today).length,35);
  assert.deepEqual(calendarDays(today,true,today),['2026-12-27','2026-12-28','2026-12-29','2026-12-30','2026-12-31','2027-01-01','2027-01-02']);
  const r={...task,id:'r',deadline:'',deadlineTime:'08:00',repeat:[1]};
  assert.deepEqual(calendarTasks([task,r],today).map(t=>t.id),['r','t']);

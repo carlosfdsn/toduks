@@ -120,7 +120,8 @@ Você continua decidindo se e quando adquirir a recompensa no mundo real.
 - Adicionar, editar, concluir, reabrir e excluir subtarefas de forma independente.
 - Visualizar a descrição completa diretamente no cartão, sem precisar abri-lo.
 - Definir prioridade baixa, média ou alta, com pequenos indicadores coloridos.
-- Configurar prazo com data, hora e minuto opcionais.
+- Configurar prazo com data, hora e minuto opcionais. Novos prazos e inícios de repetição não podem anteceder o dia atual; tarefas atrasadas existentes são preservadas.
+- Recorrências começam na data de criação ou no início futuro escolhido. Conclusões diárias são armazenadas por data; tarefas antigas recuperam a criação pelo identificador quando possível, ou pela evidência histórica disponível.
 - Agendar notificações por data e hora ou X minutos/horas antes da tarefa, inclusive recorrente.
 - Filtrar tarefas em todas, pendentes e concluídas.
 - Agrupar automaticamente por data e ordenar por data, horário e, em caso de empate, prioridade. Tarefas sem horário ficam por último na mesma data.
@@ -129,7 +130,7 @@ Você continua decidindo se e quando adquirir a recompensa no mundo real.
 
 ### Calendário, projetos e tarefas rápidas
 
-- Calendário mensal/semanal com agenda diária, navegação, prazos de tarefas, recorrências, projetos e objetivos. No desktop, fica na parte inferior da coluna esquerda; no celular, abaixo do conteúdo, com atalho no cabeçalho.
+- Calendário compacto mensal/semanal com agenda e progresso diário, pontos de prioridade, prazos de tarefas, recorrências, projetos e objetivos. No desktop, fica na parte inferior da coluna esquerda; pode ser minimizado ou ampliado. No celular, abra a visão ampliada pelo cabeçalho.
 - Projetos com nome, descrição, cor, prazo, objetivos editáveis e progresso. Tarefas podem pertencer a um projeto e a um objetivo; as subtarefas continuam dentro da tarefa. Excluir um projeto ou objetivo desvincula, mas não apaga, as tarefas.
 - Progresso do projeto calculado pelos objetivos e tarefas concluídos; subtarefas são exibidas separadamente. Uma tarefa recorrente conta quando possui uma conclusão registrada.
 - Tarefas rápidas: escreva `Estudar amanhã às 15h !alta`, `Revisar sexta às 9` ou `Reunião 05/01 18:30`. A prévia mostra título, data, horário e prioridade. A interpretação é por regras locais, sem IA; texto não reconhecido permanece no título.
@@ -219,6 +220,7 @@ toduks/
 │   ├── Projects.jsx      Projetos e objetivos
 │   ├── QuickTask.jsx     Criação rápida de tarefas
 │   ├── Achievements.jsx  Conquistas e medalhas
+│   ├── schedule.js       Datas e recorrências
 │   ├── productivity.js   Regras de produtividade
 │   ├── data.js           Regras de negócio e normalização dos dados
 │   ├── reminderRules.js  Regras de agendamento
@@ -236,6 +238,7 @@ toduks/
 │   └── ui.jsx            Componentes de interface compartilhados
 ├── public/               Logo, ícone de duks e ícones do PWA
 ├── landing/              Página de apresentação do produto
+├── tests/schedule.test.js  Testes de recorrência e calendário
 ├── tests/productivity.test.js  Testes de produtividade
 ├── tests/reminders.test.js  Testes de lembretes
 ├── tests/tasks.test.js   Testes das regras de negócio JavaScript

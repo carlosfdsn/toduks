@@ -55,6 +55,7 @@ function TaskModal({ t, value, cats, today, nowTime, notifications, projects=[],
     { icon: Tag, label: tr("Categoria"), value: t.cats.map((k) => cats[k] ? translatedCategory(k, cats[k]) : '').join(', ') },
     { icon: Flag, label: tr("Prioridade"), value: tr(PRIORITIES[t.priority]) },
     t.repeat.length > 0 && { icon: Repeat, label: tr("Repete"), value: repeatLabel(t.repeat) + (t.deadlineTime ? ' · ' + t.deadlineTime : '') },
+    t.repeat.length > 0 && t.repeatStart && { icon: CalendarDays, label: tr("Início da repetição"), value: dateWithTime(t.repeatStart, "") },
     !t.repeat.length && t.deadline && { icon: CalendarDays, label: late ? tr("Atrasada") : tr("Vence em"), value: dateWithTime(t.deadline, t.deadlineTime), alert: late },
     reminderMode(t) !== 'none' && { icon: Bell, label: tr("Lembrete"), value: reminderLabel(t) },
   ].filter(Boolean);
@@ -96,7 +97,7 @@ function TaskModal({ t, value, cats, today, nowTime, notifications, projects=[],
               const done = isSubDone(t, s, today);
               return (
                 <li key={s.id} className="flex items-center gap-3 rounded-lg border border-line bg-bg px-3 py-1.5 text-sm">
-                  <input type="checkbox" checked={done} aria-label={s.title} onChange={() => onSubAction({ type: 'toggle', id: s.id })} className="accent-amb w-4 h-4 shrink-0" />
+                  <input type="checkbox" disabled={t.repeat?.length>0&&!t.due} checked={done} aria-label={s.title} onChange={() => onSubAction({ type: 'toggle', id: s.id })} className="accent-amb w-4 h-4 shrink-0" />
                   {subEdit === s.id ? <form onSubmit={saveSub} className="flex flex-1 min-w-0 items-center gap-1">
                     <input autoFocus value={subTitle} onChange={(e) => setSubTitle(e.target.value)} maxLength={300}
                       onKeyDown={(e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); cancelSub(); } }}
@@ -119,7 +120,7 @@ function TaskModal({ t, value, cats, today, nowTime, notifications, projects=[],
         </Section>
 
         {editing && <div className="space-y-5 border-t border-line pt-5">
-          <Planning priority={t.priority} deadline={t.deadline} deadlineTime={t.deadlineTime} reminder={t} notifications={notifications} showDeadline={!t.repeat.length}
+          <Planning priority={t.priority} deadline={t.deadline} deadlineTime={t.deadlineTime} reminder={t} notifications={notifications} showDeadline={!t.repeat.length} repeatStart={t.repeatStart} onRepeatStart={repeatStart=>onPatch({repeatStart})}
             onPriority={onPriority}
             onDeadline={(deadline) => onPatch({ deadline, ...(!deadline && { deadlineTime: '' }) })}
             onDeadlineTime={(deadlineTime) => onPatch({ deadlineTime })}

@@ -1,3 +1,4 @@
+import { completedOn, completionDates, recurringOccurrence, recurrenceStart, scheduleFields, validDay } from './schedule.js';
 import { normalizeProjects, projectLink, normalizeAchievements } from './productivity.js';
 import { reminderMode, reminderOffset, reminderUnit } from './reminderRules.js';
 export const dayKey = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -12,8 +13,8 @@ export const isLate = (t, today, nowTime = '') => !t.repeat?.length && !t.done &
   (t.deadline < today || (t.deadline === today && !!validTime(t.deadlineTime) && !!nowTime && t.deadlineTime < nowTime));
 export const toDate = (key) => new Date(key + 'T12:00');
 export const shift = (key, n) => { const d = toDate(key); d.setDate(d.getDate() + n); return dayKey(d); };
-export const isDone = (t, today) => (t.repeat?.length ? t.doneOn === today : t.done);
-export const isDue = (t, today) => !t.repeat?.length || t.repeat.includes(toDate(today).getDay()) || t.doneOn === today;
+export const isDone = (t, today) => t.repeat?.length ? completedOn(t,today) : !!t.done;
+export const isDue = (t, today) => !t.repeat?.length || recurringOccurrence(t,today);
 export const isSubDone = (t, s, today) => (t.repeat?.length ? s.doneOn === today : !!s.doneOn);
 export const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 
@@ -56,7 +57,7 @@ const replace = (tasks, id, patch) => tasks.map((t) => (t.id === id ? { ...t, ..
 // Subtasks only affect the parent checklist, never its duks or completion.
 export function changeSubtask(d, taskId, action, today) {
   const task = d.tasks.find((t) => t.id === taskId);
-  if (!task) return d;
+  if (!task || (task.repeat?.length && !isDue(task,today) && action.type==='toggle')) return d;
   const subs = task.subs ?? [];
   const title = typeof action.title === 'string' ? action.title.trim().slice(0, 300) : '';
   const current = subs.find((s) => s.id === action.id);
@@ -75,19 +76,21 @@ export function changeSubtask(d, taskId, action, today) {
 
 export function toggleTask(d, id, today) {
   const t = d.tasks.find((x) => x.id === id);
-  if (!t) return d;
+  if (!t || !isDue(t,today)) return d;
   const cats = allCats(d.cats);
   const log = { ...d.log };
   if (isDone(t, today)) {
-    const day = t.doneOn;
+    const day = t.repeat?.length ? today : t.doneOn;
     if (day) log[day] = Math.max(0, (log[day] || 0) - 1);
     const amount = creditedWorth(t, cats);
-    return move({ ...d, log, tasks: replace(d.tasks, id, { done: false, doneOn: null, earned: null, bonus: false }) }, -amount, 'Desmarcada: ' + t.title);
+    const doneDates=t.repeat?.length?completionDates(t).filter(d=>d!==today):[];
+    return move({ ...d, log, tasks: replace(d.tasks, id, { done: false, doneOn: doneDates.at(-1)||null, doneDates, earned: null, bonus: false }) }, -amount, 'Desmarcada: ' + t.title);
   }
   const bonus = bonusActive(log, today);
   log[today] = (log[today] || 0) + 1;
   const earned = taskWorth(t.cats, cats, t.priority, bonus);
-  return move({ ...d, log, tasks: replace(d.tasks, id, { done: true, doneOn: today, earned, bonus }) }, earned, (bonus ? 'Concluída com bônus: ' : 'Concluída: ') + t.title);
+  const doneDates=t.repeat?.length?[...new Set([...completionDates(t),today])].sort():[today];
+  return move({ ...d, log, tasks: replace(d.tasks, id, { done: true, doneOn: today, doneDates, earned, bonus }) }, earned, (bonus ? 'Concluída com bônus: ' : 'Concluída: ') + t.title);
 }
 
 export function setTaskCats(d, id, ids, today) {
@@ -123,7 +126,7 @@ export function removeCat(d, id) {
 
 const isObj = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
 const str = (v) => (typeof v === 'string' ? v : '');
-const date = (v) => (/^\d{4}-\d{2}-\d{2}$/.test(str(v)) && !Number.isNaN(toDate(v).getTime()) ? v : '');
+const date = validDay;
 const list = (v) => (Array.isArray(v) ? v.filter(isObj) : []);
 
 export function normalize(d) {
@@ -138,6 +141,7 @@ export function normalize(d) {
     return {
       ...t,
       ...projectLink(t, projects),
+      ...scheduleFields(t),
       cats: ids.length ? ids : ['pessoal'],
       repeat: Array.isArray(t.repeat) ? t.repeat.filter((n) => Number.isInteger(n) && n >= 0 && n <= 6) : [],
       subs: list(t.subs).filter((s) => str(s.id) && str(s.title)),
@@ -174,7 +178,8 @@ export function normalize(d) {
 // próximo dia em que a tarefa acontece; '' = sem data
 const dateOf = (t, today) => {
   if (!t.repeat?.length) return t.deadline || '';
-  for (let i = 0; i < 7; i++) if (isDue(t, shift(today, i))) return shift(today, i);
+  const start=recurrenceStart(t)>today?recurrenceStart(t):today;
+  for (let i = 0; i < 7; i++) if (isDue(t, shift(start, i))) return shift(start, i);
   return '';
 };
 

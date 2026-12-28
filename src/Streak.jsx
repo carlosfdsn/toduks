@@ -1,3 +1,4 @@
+import { Flame, Trophy } from 'lucide-react';
 import { t as tr, locale } from './i18n.js';
 import { dayKey, toDate, shift, streakOf } from './data.js';
 
@@ -38,14 +39,14 @@ export function Streak({ log, today }) {
   const start = shift(today, -((WEEKS - 1) * 7 + toDate(today).getDay()));
   const days = Array.from({ length: (WEEKS - 1) * 7 + toDate(today).getDay() + 1 }, (_, i) => shift(start, i));
   return (
-    <div className="bg-card border border-line rounded-xl p-4 space-y-3">
-      <div className="flex justify-between items-baseline">
-        <p className="font-display font-bold">{tr("Sequência:")} <span className="font-mono text-amb">{current}</span> {current === 1 ? tr("dia") : tr("dias")}</p>
-        <p className="text-xs text-mute">{tr("Recorde:")} <span className="font-mono">{best}</span></p>
+    <div className="bg-card border border-line rounded-xl p-4 flex flex-col xl:flex-row xl:items-center xl:justify-between gap-4">
+      <div className="flex items-center gap-5 shrink-0">
+        <div className="flex items-center gap-2.5"><span className="grid place-items-center rounded-xl bg-bg border border-line text-amb w-10 h-10"><Flame size={22}/></span><div><p className="font-display text-xl font-bold leading-tight"><span className="text-amb">{current}</span> <span className="text-sm">{current===1?tr("dia"):tr("dias")}</span></p><p className="text-xs text-mute">{tr("Sequência atual")}</p></div></div>
+        <div className="flex items-center gap-2"><Trophy className="text-mute shrink-0" size={20}/><div><p className="font-display text-lg font-bold leading-tight">{best}</p><p className="text-xs text-mute">{tr("Recorde:").replace(':','')}</p></div></div>
       </div>
-      {/* rtl faz o scroll começar na semana atual em telas estreitas */}
-      <div className="overflow-x-auto" dir="rtl">
-        <div dir="ltr" className="grid grid-flow-col grid-rows-7 gap-[3px] w-max mx-auto">
+      {/* Reverse scrolling starts on the current week on narrow screens. */}
+      <div className="min-w-0 overflow-x-auto py-0.5" dir="rtl">
+        <div dir="ltr" className="grid grid-flow-col grid-rows-7 gap-[3px] w-max">
           {days.map((k) => {
             const n = log[k] || 0;
             const label = `${toDate(k).toLocaleDateString(locale())}: ${n}${tr(' concluída(s)')}`;

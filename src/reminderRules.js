@@ -1,3 +1,4 @@
+import { recurringOccurrence, completedOn, creationDay } from './schedule.js';
 // The configured dates/times are wall-clock times on the current device.
 export const REMINDER_DAYS = 35;
 export const MAX_NATIVE_REMINDERS = 450;
@@ -46,11 +47,11 @@ export function reminderOccurrences(tasks, from, until, { includeDistant = false
     const end = new Date(until + lead); end.setHours(23,59,59,999);
     while (+cursor <= +end) {
       const date = day(cursor);
-      if (task.repeat.includes(cursor.getDay()) && task.doneOn !== date && (mode !== 'custom' || date >= task.remind)) {
+      if (recurringOccurrence(task,date) && !completedOn(task,date) && (mode !== 'custom' || date >= task.remind)) {
         const due = atTime(date, task.deadlineTime);
         const trigger = mode === 'before' && due ? new Date(+due - lead)
           : mode === 'custom' ? atTime(date, time(task.remindTime) || '08:00') : null;
-        if (trigger && +trigger >= from && +trigger <= until) result.push(occurrence(task, date, trigger, due));
+        if (trigger && day(trigger)>=creationDay(task) && +trigger >= from && +trigger <= until) result.push(occurrence(task, date, trigger, due));
       }
       cursor.setDate(cursor.getDate()+1);
     }

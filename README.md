@@ -120,7 +120,8 @@ You still decide whether and when to obtain the real-world reward.
 - Add, edit, complete, reopen and delete subtasks independently.
 - View the complete description directly on the task card.
 - Set low, medium or high priority, with compact colored indicators.
-- Configure a deadline with optional hour and minute.
+- Configure a deadline with optional hour and minute. New deadlines and recurrence starts cannot be before today; existing overdue tasks are retained.
+- Recurrences start on the creation date or a chosen future start. Daily completions are stored by date; legacy creation dates are recovered from task IDs where possible, or the available historical evidence.
 - Schedule notifications for a specific date and time or X minutes/hours before a task, including recurring tasks.
 - Filter all, pending and completed tasks.
 - Automatically group tasks by date and sort by date, time and then priority for ties. Tasks without a time come last on the same date.
@@ -129,7 +130,7 @@ You still decide whether and when to obtain the real-world reward.
 
 ### Calendar, projects and quick tasks
 
-- Monthly/weekly calendar with daily agenda, navigation, task deadlines, recurring tasks, project and goal deadlines. On desktop it sits at the bottom of the left column; on mobile it appears below the content, with a header shortcut.
+- Compact monthly/weekly calendar with daily agenda, progress, priority dots, task deadlines, recurring tasks, project and goal deadlines. On desktop it sits at the bottom of the left column and can be minimized or maximized. On mobile, open the expanded calendar from the header.
 - Projects have a name, description, color, deadline, editable goals and progress. Tasks can belong to a project and a goal; subtasks remain inside their parent task. Deleting a project or goal unlinks rather than deletes its tasks.
 - Project progress is calculated from completed goals and tasks; subtasks are displayed separately. A recurring task counts once it has a recorded completion.
 - Quick tasks: enter `Study tomorrow at 3pm !high`, `Review Friday at 9` or `Meeting 05/01 18:30` (day/month). A preview shows title, date, time and priority. Parsing is rule-based, not AI; unrecognized text remains in the title.
@@ -219,6 +220,7 @@ toduks/
 │   ├── Projects.jsx      Projects and goals
 │   ├── QuickTask.jsx     Quick task creation
 │   ├── Achievements.jsx  Achievements and medals
+│   ├── schedule.js       Dates and recurrence
 │   ├── productivity.js   Productivity rules
 │   ├── data.js           Business rules and data normalization
 │   ├── reminderRules.js  Reminder scheduling rules
@@ -236,6 +238,7 @@ toduks/
 │   └── ui.jsx            Shared UI components
 ├── public/               Logo, duks icon and PWA icons
 ├── landing/              Product landing page
+├── tests/schedule.test.js  Recurrence and calendar tests
 ├── tests/productivity.test.js  Productivity tests
 ├── tests/reminders.test.js  Reminder tests
 ├── tests/tasks.test.js   JavaScript business-rule tests

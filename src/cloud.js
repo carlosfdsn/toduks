@@ -20,7 +20,8 @@ export function useInitialData(key, userId) {
       const remote = normalize(row?.data);
       if (local && (!remote || read(key + ':dirty') === '1')) return setState({ data: local, pending: true });
       write(key + ':dirty', null);
-      setState({ data: remote ?? EMPTY, pending: false });
+      const migration=Array.isArray(row?.data?.tasks)&&row.data.tasks.some(t=>t&&(!t.createdOn||!Array.isArray(t.doneDates)||(t.repeat?.length&&!t.repeatStart)));
+      setState({ data: remote ?? EMPTY, pending: migration });
     })();
     return () => { alive = false; };
   }, [key, userId, attempt]);

@@ -1,3 +1,4 @@
+import { recurringOccurrence, completionDates, validDay } from './schedule.js';
 import { dayKey, shift, toDate, validTime, isSubDone } from './data.js';
 
 const text = (v, max=300) => typeof v==='string'?v.trim().slice(0,max):'';
@@ -25,7 +26,7 @@ export function removeGoal(data,projectId,goalId) {
   return {...data,projects:data.projects.map(p=>p.id===projectId?{...p,goals:p.goals.filter(g=>g.id!==goalId)}:p),tasks:data.tasks.map(t=>t.projectId===projectId&&t.goalId===goalId?{...t,goalId:''}:t)};
 }
 // A recurring task counts for project progress after at least one recorded completion.
-export const projectTaskDone = t => t.repeat?.length ? !!t.doneOn : !!t.done;
+export const projectTaskDone = t => t.repeat?.length ? completionDates(t).length>0 : !!t.done;
 export function projectProgress(project,tasks,today) {
   const own=tasks.filter(t=>t.projectId===project.id), done=own.filter(projectTaskDone).length;
   const subs=own.flatMap(t=>(t.subs||[]).map(s=>isSubDone(t,s,today)));
@@ -36,11 +37,11 @@ export function projectProgress(project,tasks,today) {
 export function calendarDays(month,week=false,selected=month) {
   const first=week?toDate(selected):new Date(toDate(month).getFullYear(),toDate(month).getMonth(),1,12);
   const start=shift(dayKey(first),-first.getDay());
-  return Array.from({length:week?7:42},(_,i)=>shift(start,i));
+  const last=new Date(first.getFullYear(),first.getMonth()+1,0,12).getDate();
+  return Array.from({length:week?7:Math.ceil((first.getDay()+last)/7)*7},(_,i)=>shift(start,i));
 }
 export function calendarTasks(tasks, date) {
-  const day=toDate(date).getDay();
-  return tasks.filter(t=>t.repeat?.length ? t.repeat.includes(day)||t.doneOn===date : t.deadline===date)
+  return tasks.filter(t=>t.repeat?.length ? recurringOccurrence(t,date) : t.deadline===date)
     .sort((a,b)=>(validTime(a.deadlineTime)||'24:00').localeCompare(validTime(b.deadlineTime)||'24:00')||b.priority-a.priority||a.title.localeCompare(b.title));
 }
 const weekdays=['domingo','segunda','terca','quarta','quinta','sexta','sabado','sunday','monday','tuesday','wednesday','thursday','friday','saturday'];
@@ -68,6 +69,7 @@ export function parseQuickTask(raw,today=dayKey()) {
     if(meridian){if(h<1||h>12)return false;h=h%12+(meridian.toLowerCase()==='pm'?12:0);}
     if(h>23||minutes>59)return false;deadlineTime=String(h).padStart(2,'0')+':'+String(minutes).padStart(2,'0');deadline||=today;
   });
+  if(deadline&&deadline<today)invalid=true;
   return {title:title.replace(/\s+/g,' ').trim().slice(0,300),deadline,deadlineTime,priority,invalid};
 }
 export const ACHIEVEMENTS=[

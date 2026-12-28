@@ -1,7 +1,8 @@
+import { validNewDate } from './schedule.js';
 import { useState } from 'react';
 import { FolderKanban, Plus, Check, Pencil, Target, ChevronLeft, CalendarDays, ListChecks } from 'lucide-react';
 import { t as tr } from './i18n.js';
-import { uid } from './data.js';
+import { uid, dayKey } from './data.js';
 import { PROJECT_COLORS, projectProgress } from './productivity.js';
 import { box, primary, textField, secondary, Del, brDate } from './ui.jsx';
 const COLORS={amber:'bg-amber-500',blue:'bg-blue-500',green:'bg-emerald-500',violet:'bg-violet-500',rose:'bg-rose-500',cyan:'bg-cyan-500'};
@@ -17,20 +18,20 @@ export function ProjectPicker({projects,value,onChange}) {
 function ProjectForm({value,onSave,onCancel}) {
   const [draft,setDraft]=useState(value||{title:'',desc:'',deadline:'',color:'amber',goals:[]});
   const patch=p=>setDraft(v=>({...v,...p}));
-  return <form className={box+' p-4 space-y-3'} onSubmit={e=>{e.preventDefault();if(draft.title.trim())onSave({...draft,title:draft.title.trim(),id:draft.id||uid()});}}>
+  return <form className={box+' p-4 space-y-3'} onSubmit={e=>{e.preventDefault();if(draft.title.trim()&&(draft.deadline===value?.deadline||validNewDate(draft.deadline,dayKey())))onSave({...draft,title:draft.title.trim(),id:draft.id||uid()});}}>
     <h3 className="font-semibold">{tr(value?'Editar projeto':'Novo projeto')}</h3>
     <input required value={draft.title} autoFocus maxLength={120} onChange={e=>patch({title:e.target.value})} placeholder={tr('Nome do projeto')} aria-label={tr('Nome do projeto')} className={textField}/>
     <textarea value={draft.desc} maxLength={2000} rows={3} onChange={e=>patch({desc:e.target.value})} placeholder={tr('Descrição do projeto')} aria-label={tr('Descrição do projeto')} className="w-full rounded-xl border border-line bg-bg p-3 text-sm"/>
-    <label className="block text-xs text-mute">{tr('Prazo do projeto')}<input type="date" value={draft.deadline} onChange={e=>patch({deadline:e.target.value})} className={textField+' mt-1'}/></label>
+    <label className="block text-xs text-mute">{tr('Prazo do projeto')}<input type="date" min={dayKey()} value={draft.deadline} onChange={e=>{if(validNewDate(e.target.value,dayKey()))patch({deadline:e.target.value})}} className={textField+' mt-1'}/></label>
     <div className="flex gap-2" role="group" aria-label={tr('Cor do projeto')}>{PROJECT_COLORS.map(c=><button key={c} type="button" aria-label={tr('Cor do projeto')+': '+c} aria-pressed={draft.color===c} onClick={()=>patch({color:c})} className={'w-8 h-8 rounded-full grid place-items-center '+COLORS[c]}>{draft.color===c&&<Check size={18} className="text-white"/>}</button>)}</div>
     <div className="flex justify-end gap-2"><button type="button" className={secondary} onClick={onCancel}>{tr('Cancelar')}</button><button className={primary+' px-4 py-2 text-sm'} disabled={!draft.title.trim()}>{tr('Salvar')}</button></div>
   </form>;
 }
 function GoalForm({initial,onSave,onCancel}) {
   const [title,setTitle]=useState(initial?.title||''),[deadline,setDeadline]=useState(initial?.deadline||'');
-  return <form className="space-y-2 rounded-lg border border-line bg-bg p-3" onSubmit={e=>{e.preventDefault();if(title.trim())onSave({...initial,id:initial?.id||uid(),title:title.trim(),deadline,done:initial?.done||false});}}>
+  return <form className="space-y-2 rounded-lg border border-line bg-bg p-3" onSubmit={e=>{e.preventDefault();if(title.trim()&&(deadline===initial?.deadline||validNewDate(deadline,dayKey())))onSave({...initial,id:initial?.id||uid(),title:title.trim(),deadline,done:initial?.done||false});}}>
     <input value={title} onChange={e=>setTitle(e.target.value)} maxLength={120} required autoFocus placeholder={tr('Nome do objetivo')} aria-label={tr('Nome do objetivo')} className={textField}/>
-    <label className="block text-xs text-mute">{tr('Prazo do objetivo')}<input type="date" className={textField+' mt-1'} value={deadline} onChange={e=>setDeadline(e.target.value)}/></label>
+    <label className="block text-xs text-mute">{tr('Prazo do objetivo')}<input type="date" min={dayKey()} className={textField+' mt-1'} value={deadline} onChange={e=>{if(validNewDate(e.target.value,dayKey()))setDeadline(e.target.value)}}/></label>
     <div className="flex justify-end gap-2"><button type="button" onClick={onCancel} className={secondary}>{tr('Cancelar')}</button><button disabled={!title.trim()} className={primary+' px-4 py-2 text-sm'}>{tr('Salvar')}</button></div>
   </form>;
 }

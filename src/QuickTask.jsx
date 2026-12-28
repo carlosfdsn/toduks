@@ -7,6 +7,7 @@ export default function QuickTask({today,priority,defaultDate,projectName,onAdd}
   const [show,setShow]=useState(false),[raw,setRaw]=useState('');
   const parsed=parseQuickTask(raw,today);
   if(!parsed.deadline&&defaultDate)parsed.deadline=defaultDate;
+  if(parsed.deadline&&parsed.deadline<today)parsed.invalid=true;
   return <div className={box+' overflow-hidden'}>
     <button type="button" aria-expanded={show} onClick={()=>setShow(v=>!v)} className="w-full flex items-center gap-2 text-sm font-semibold p-3"><Zap className="text-amb" size={17}/>{tr('Tarefa rápida')}<ChevronDown size={16} className={'ml-auto text-mute transition-transform '+(show?'rotate-180':'')}/></button>
     {show&&<form className="p-3 pt-0 space-y-2" onSubmit={e=>{e.preventDefault();if(parsed.title&&!parsed.invalid){onAdd(parsed);setRaw('');}}}>

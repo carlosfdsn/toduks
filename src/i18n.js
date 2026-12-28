@@ -1,5 +1,22 @@
 // Portuguese is the source language. Keep persisted task and reward text unchanged.
 const EN = {
+  'Sequência atual': 'Current streak',
+  'Abrir calendário': 'Open calendar',
+  'Navegação principal': 'Main navigation',
+  'Início da repetição': 'Recurrence start',
+  'Selecione uma data igual ou posterior a hoje.': 'Choose a date on or after today.',
+  'Não é possível agendar em datas passadas.': 'Cannot schedule tasks on past dates.',
+  'Maximizar calendário': 'Maximize calendar',
+  'Minimizar calendário': 'Minimize calendar',
+  'Restaurar calendário': 'Restore calendar',
+  'Calendário ampliado': 'Expanded calendar',
+  'Fechar calendário ampliado': 'Close expanded calendar',
+  'Agenda do dia': 'Daily agenda',
+  'Progresso diário': 'Daily progress',
+  'Concluir tarefa': 'Complete task',
+  'concluídas': 'completed',
+  'de': 'of',
+
   'Calendário': 'Calendar',
   'Mês': 'Month',
   'Semana': 'Week',

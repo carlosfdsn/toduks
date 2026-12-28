@@ -1,7 +1,8 @@
+import { validNewDate, completionDates, recurrenceStart } from './schedule.js';
 import { t as tr, setLanguage, language } from './i18n.js';
 import { useState, useEffect, useRef } from 'react';
 import { flushSync } from 'react-dom';
-import { Tag, Repeat, Sun, Moon, Plus, Check, ArrowUp, ArrowDown, Settings as Gear, CalendarDays } from 'lucide-react';
+import { Tag, Repeat, Sun, Moon, Plus, Check, ArrowUp, ArrowDown, Settings as Gear, CalendarDays, CircleCheck, FolderKanban, Trophy, Store, History as HistoryIcon } from 'lucide-react';
 import { motion, AnimatePresence, MotionConfig, animate, useReducedMotion } from 'framer-motion';
 import confetti from 'canvas-confetti';
 import { useTaskNotifications } from './notifications.js';
@@ -159,6 +160,7 @@ function App({userId,onLogout,storageKey,initial}){
   // Atualiza vencimentos e virada do dia mesmo com o app aberto.
   useEffect(()=>{const i=setInterval(()=>setNow(new Date()),10000);return ()=>clearInterval(i)},[]);
   const [view,setView]=useState('tarefas');
+  const [calendarRequest,setCalendarRequest]=useState(0);
   useEffect(()=>{setData(d=>unlockAchievements(d,today));},[data,today]);
   useEffect(()=>{
     const earned=data.achievements||{};
@@ -168,6 +170,7 @@ function App({userId,onLogout,storageKey,initial}){
   },[data.achievements]);
   useEffect(()=>{if(!newBadges.length)return;const timer=setTimeout(()=>setNewBadges([]),6500);return ()=>clearTimeout(timer);},[newBadges]);
   const beginTask=(projectId='',goalId='',date='')=>{
+    if(!validNewDate(date,today))return;
     setDraftProject({projectId,goalId});setRepeat([]);setDeadline(date);setDeadlineTime('');setFilter('Todas');setEditing(null);
     focusDraft.current=true;setView('tarefas');
     if(titleRef.current){titleRef.current.focus();titleRef.current.scrollIntoView({block:'nearest'});focusDraft.current=false;}
@@ -188,9 +191,10 @@ function App({userId,onLogout,storageKey,initial}){
   const [dragging,setDragging]=useState(null);
   const [dropTarget,setDropTarget]=useState(null);
   const selected=(picked??detect(title,cats)).filter(k=>cats[k]);
+  const validDraft=validNewDate(deadline,today)&&(reminder.reminderMode!=='custom'||validNewDate(reminder.remind,today));
   const addTask=()=>{
-    if(!title.trim()||!selected.length)return;
-    setData(d=>({...d,tasks:[{id:uid(),title:title.trim(),cats:selected,repeat,done:false,priority,deadline:repeat.length?'':deadline,deadlineTime:repeat.length||deadline?deadlineTime:'',...reminder,...projectLink(draftProject,d.projects||[]),desc:'',subs:[]},...d.tasks]}));
+    if(!title.trim()||!selected.length||!validDraft)return;
+    setData(d=>({...d,tasks:[{id:uid(),createdOn:today,repeatStart:repeat.length?deadline||today:'',doneDates:[],title:title.trim(),cats:selected,repeat,done:false,priority,deadline:repeat.length?'':deadline,deadlineTime:repeat.length||deadline?deadlineTime:'',...reminder,...projectLink(draftProject,d.projects||[]),desc:'',subs:[]},...d.tasks]}));
     setTitle('');
     setDraftProject({projectId:'',goalId:''});
     setPicked(null);
@@ -200,14 +204,16 @@ function App({userId,onLogout,storageKey,initial}){
     play('add');
   };
   const addQuick=parsed=>{
+    if(parsed.invalid||!validNewDate(parsed.deadline||deadline,today))return;
     const ids=detect(parsed.title,cats);
-    setData(d=>({...d,tasks:[{id:uid(),title:parsed.title,cats:ids.length?ids:['pessoal'],repeat:[],done:false,priority:parsed.priority??prefs.priority,deadline:parsed.deadline||deadline,deadlineTime:parsed.deadlineTime,...DEFAULT_REMINDER,...projectLink(draftProject,d.projects||[]),desc:'',subs:[]},...d.tasks]}));
+    setData(d=>({...d,tasks:[{id:uid(),createdOn:today,repeatStart:'',doneDates:[],title:parsed.title,cats:ids.length?ids:['pessoal'],repeat:[],done:false,priority:parsed.priority??prefs.priority,deadline:parsed.deadline||deadline,deadlineTime:parsed.deadlineTime,...DEFAULT_REMINDER,...projectLink(draftProject,d.projects||[]),desc:'',subs:[]},...d.tasks]}));
     setFilter('Todas');play('add');
   };
   const saveProject=p=>setData(d=>({...d,projects:(d.projects||[]).some(x=>x.id===p.id)?d.projects.map(x=>x.id===p.id?{...p,goals:x.goals}:x):[...(d.projects||[]),p]}));
   const saveGoal=(id,g)=>setData(d=>({...d,projects:d.projects.map(p=>p.id!==id?p:{...p,goals:p.goals.some(x=>x.id===g.id)?p.goals.map(x=>x.id===g.id?g:x):[...p.goals,g]})}));
   const toggle=(id,e)=>{
-    const done=isDone(tasks.find(x=>x.id===id),today);
+    const task=tasks.find(x=>x.id===id);if(!task||!isDue(task,today))return;
+    const done=isDone(task,today);
     play(done?'undo':'done');
     if(!done){
       const b=e.currentTarget.getBoundingClientRect();
@@ -219,8 +225,19 @@ function App({userId,onLogout,storageKey,initial}){
     const t=d.tasks.find(x=>x.id===id);
     return setTaskCats(d,id,flip(t.cats,k),today);
   })};
-  const changeRepeat=(id,value)=>setData(d=>({...d,tasks:d.tasks.map(x=>x.id===id?{...x,done:isDone(x,today),repeat:value,deadlineTime:value.length||x.deadline?x.deadlineTime:''}:x)}));
-  const patchTask=(id,p)=>setData(d=>({...d,tasks:d.tasks.map(x=>x.id===id?{...x,...p}:x)}));
+  const changeRepeat=(id,value)=>setData(d=>({...d,tasks:d.tasks.map(x=>{
+    if(x.id!==id)return x;
+    const changed=JSON.stringify(x.repeat)!==JSON.stringify(value);
+    const done=isDone(x,today);
+    const repeatStart=value.length?(changed?([today,recurrenceStart(x),x.repeat.length?'':x.deadline].sort().at(-1)):recurrenceStart(x)):'';
+    return {...x,done,repeat:value,repeatStart,doneDates:completionDates(x),deadline:value.length?'':x.deadline,deadlineTime:value.length||x.deadline?x.deadlineTime:''};
+  })}));
+
+  const patchTask=(id,p)=>setData(d=>({...d,tasks:d.tasks.map(x=>{
+    if(x.id!==id)return x;
+    for(const key of ['deadline','remind','repeatStart'])if(key in p && p[key]!==x[key]&&!validNewDate(p[key],today))return x;
+    return {...x,...p};
+  })}));
   const changePriority=(id,priority)=>setData(d=>setTaskPriority(d,id,priority,today));
 
   const subAction=(id,action)=>setData(d=>changeSubtask(d,id,action,today));
@@ -307,37 +324,33 @@ function App({userId,onLogout,storageKey,initial}){
   const got=rewards.filter(r=>r.redeemed);
   const sortLabel=tr(sortOrder==='asc'?'Preço: menor → maior':'Preço: maior → menor');
 
-  return <MotionConfig reducedMotion={prefs.motion?'user':'always'}><div className="max-w-6xl mx-auto px-4 sm:px-6 lg:grid lg:grid-cols-[300px_minmax(0,1fr)] lg:gap-7">
-    <div className="min-w-0 lg:order-2">
-    <header className="flex items-center justify-between py-4 border-b border-line">
-      <h1 className="flex items-center gap-2 font-display text-3xl font-bold tracking-tight"><img src="/logo.svg" alt="" className="h-10 w-auto"/><span className="sr-only sm:not-sr-only">Toduks</span></h1>
-      <div className="flex items-center gap-2">
-        <button type="button" aria-label={tr("Calendário")} onClick={()=>document.getElementById("mobile-calendar")?.scrollIntoView({behavior:"smooth",block:"start"})} className={box+' h-11 w-10 lg:hidden grid place-items-center'}><CalendarDays size={18}/></button>
-        <div className={box+' h-11 px-3 flex items-center gap-2'} aria-live="polite">
-          <Duk className="w-6 h-6"/>
-          <Balance value={balance}/>
+  const tabs=[['tarefas','Tarefas',CircleCheck],['projetos','Projetos',FolderKanban],['conquistas','Conquistas',Trophy],['loja','Loja',Store],['historico','Histórico',HistoryIcon]];
+  const go=id=>{if(view!==id){play('toggle');setEditing(null);setView(id);}};
+  const navigation=(mobile=false)=><nav aria-label={tr('Navegação principal')} className={(mobile?'grid grid-cols-5 gap-1 w-full':'flex items-center gap-1')+' rounded-xl bg-card border border-line p-1'}>
+    {tabs.map(([id,label,Icon])=><button key={id} type="button" onClick={()=>go(id)} aria-current={view===id?'page':undefined} className={'flex items-center justify-center gap-1.5 rounded-lg px-2 py-2 font-medium whitespace-nowrap text-[11px] sm:text-xs xl:px-3 '+(view===id?'bg-line text-fg':'text-mute hover:bg-line hover:text-fg')}><Icon size={15} className={(mobile?'hidden min-[480px]:inline-block ':'')+(view===id?'text-amb':'shrink-0')}/><span>{tr(label)}</span></button>)}
+  </nav>;
+  return <MotionConfig reducedMotion={prefs.motion?'user':'always'}><div className="min-h-[100dvh]">
+    <header className="sticky top-0 z-30 bg-bg/95 backdrop-blur border-b border-line">
+      <div className="max-w-[1400px] mx-auto px-3 sm:px-6">
+        <div className="h-16 flex items-center justify-between gap-2 xl:gap-6">
+          <button type="button" onClick={()=>go('tarefas')} aria-label="Toduks" className="flex items-center gap-2 shrink-0 font-display text-xl font-bold tracking-tight"><img src="/logo.svg" alt="" className="h-10 w-auto"/><span className="hidden min-[420px]:inline">Toduks</span></button>
+          <div className="hidden lg:block min-w-0">{navigation()}</div>
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+            <button type="button" aria-label={tr("Abrir calendário")} onClick={()=>setCalendarRequest(v=>v+1)} className={box+' h-10 w-10 grid place-items-center lg:hidden'}><CalendarDays size={18}/></button>
+            <div className={box+' h-10 px-2 sm:px-3 flex items-center gap-1.5 rounded-full border-amb/35'} aria-live="polite"><Duk className="w-5 h-5"/><Balance value={balance}/></div>
+            <button onClick={toggleTheme} aria-label={dark?tr("Ativar modo claro"):tr("Ativar modo escuro")} className={box+' h-10 w-10 grid place-items-center'}>{dark?<Sun size={18}/>:<Moon size={18}/>}</button>
+            <button onClick={()=>go('ajustes')} aria-label={tr("Configurações")} aria-current={view==='ajustes'?'page':undefined} className={box+' h-10 w-10 grid place-items-center '+(view==='ajustes'?'!border-amb text-amb':'')}><Gear size={18}/></button>
+          </div>
         </div>
-        <button onClick={toggleTheme} aria-label={dark?tr("Ativar modo claro"):tr("Ativar modo escuro")} className={box+' h-11 w-11 grid place-items-center'}>
-          {dark?<Sun size={18}/>:<Moon size={18}/>}
-        </button>
-        <button onClick={()=>{play('toggle');setView('ajustes')}} aria-label={tr("Configurações")} aria-current={view==='ajustes'?'page':undefined} className={box+' h-11 w-11 grid place-items-center '+(view==='ajustes'?'!border-amb text-amb':'')}><Gear size={18}/></button>
+        <div className="lg:hidden pb-2 overflow-x-auto">{navigation(true)}</div>
       </div>
     </header>
-    <Install className="mt-3 text-center" />
-
-    {unsaved&&<p role="alert" className="mt-3 text-sm text-amb">{tr("Sem sincronizar com a nuvem. Os dados estão salvos neste navegador.")}</p>}
-
-    {prefs.streak&&view!=='ajustes'&&<div className="mt-6"><Streak log={log} today={today}/></div>}
-
-    <nav className={box+' grid grid-cols-5 gap-1 p-1 mt-6 text-[11px] sm:text-sm'}>
-      {[['tarefas','Tarefas'],['projetos','Projetos'],['conquistas','Conquistas'],['loja','Loja'],['historico','Histórico']].map(([id,label])=>
-        <button key={id} onClick={()=>{if(view!==id){play('toggle');setEditing(null);setView(id)}}} aria-current={view===id?'page':undefined} className="relative py-2 rounded-lg font-display font-semibold">
-          {view===id&&<motion.span layoutId="tab" className="absolute inset-0 rounded-lg bg-line" transition={{type:'spring',stiffness:500,damping:35}}/>}
-          <span className="relative">{tr(label)}</span>
-        </button>)}
-    </nav>
-
-    <main className="py-6 overflow-x-clip">
+    <div className="max-w-[1400px] mx-auto px-3 sm:px-6 py-4 lg:py-6 lg:grid lg:grid-cols-[300px_minmax(0,1fr)] xl:grid-cols-[320px_minmax(0,1fr)] lg:gap-6">
+    <div className="min-w-0 lg:order-2">
+    <Install className="mb-3 text-center" />
+    {unsaved&&<p role="alert" className="mb-3 text-sm text-amb">{tr("Sem sincronizar com a nuvem. Os dados estão salvos neste navegador.")}</p>}
+    {prefs.streak&&view!=='ajustes'&&<div className="mb-4"><Streak log={log} today={today}/></div>}
+    <main className="pb-6 overflow-x-clip">
       <AnimatePresence mode="wait" initial={false}>
       <motion.div key={view} initial={{opacity:0,y:12}} animate={{opacity:1,y:0}} exit={{opacity:0,y:-12}} transition={{duration:.18}}>
       {view==='tarefas'?
@@ -346,10 +359,10 @@ function App({userId,onLogout,storageKey,initial}){
         <QuickTask today={today} priority={prefs.priority} defaultDate={deadline} projectName={projects.find(p=>p.id===draftProject.projectId)?.title} onAdd={addQuick}/>
         <form onSubmit={e=>{e.preventDefault();addTask()}} className={box+' flex gap-2 p-1.5 pl-4 focus-within:!border-amb'}>
           <input ref={node=>{titleRef.current=node;if(node&&focusDraft.current){node.focus();node.scrollIntoView({block:'nearest'});focusDraft.current=false;}}} className={input+' flex-1'} value={title} onChange={e=>{setTitle(e.target.value);if(!e.target.value)setPicked(null)}} placeholder={tr("O que precisa ser feito?")} aria-label={tr("Nova tarefa")}/>
-          <button disabled={!selected.length||!title.trim()} aria-label={tr("Adicionar tarefa")} className={primary+' p-2'}><Plus size={20}/></button>
+          <button disabled={!selected.length||!title.trim()||!validDraft} aria-label={tr("Adicionar tarefa")} className={primary+' p-2'}><Plus size={20}/></button>
         </form>
         {(title.trim()||deadline||draftProject.projectId)&&<div className={box+' p-4 space-y-5'}>
-          <Planning priority={priority} deadline={deadline} deadlineTime={deadlineTime} reminder={{...reminder,deadline,deadlineTime,repeat}} notifications={notifications} showDeadline={!repeat.length}
+          <Planning priority={priority} deadline={deadline} deadlineTime={deadlineTime} reminder={{...reminder,deadline,deadlineTime,repeat}} notifications={notifications} showDeadline={!repeat.length} repeatStart={deadline||today} onRepeatStart={v=>setDeadline(v||today)}
             onPriority={setPriority} onDeadline={v=>{setDeadline(v);if(!v)setDeadlineTime('')}} onDeadlineTime={setDeadlineTime}
             onReminder={p=>setReminder(r=>({...r,...p}))}/>
           <ProjectPicker projects={projects} value={draftProject} onChange={p=>setDraftProject(v=>({...v,...p}))}/>
@@ -357,11 +370,13 @@ function App({userId,onLogout,storageKey,initial}){
           <Section icon={Repeat} title={tr("Repetir")}><RepeatPicker value={repeat} onChange={setRepeat}/></Section>
           <div className="flex items-center justify-between gap-3 border-t border-line pt-4">
             <p className="text-sm text-mute">{selected.length?<>{tr("Vale")} <span className="font-mono text-amb">+{num(taskWorth(selected,cats,priority,bonus))} <Duk/></span>{selected.length>1&&tr(" (maior categoria)")}</>:tr("Escolha pelo menos uma categoria.")}</p>
-            <button type="button" onClick={addTask} disabled={!selected.length||!title.trim()} className={primary+' px-4 py-2 text-sm shrink-0'}>{tr("Adicionar")}</button>
+            <button type="button" onClick={addTask} disabled={!selected.length||!title.trim()||!validDraft} className={primary+' px-4 py-2 text-sm shrink-0'}>{tr("Adicionar")}</button>
           </div>
         </div>}
+        {!validDraft&&<p role="alert" className="text-xs text-red-500">{tr('Selecione uma data igual ou posterior a hoje.')}</p>}
         {tasks.some(t=>reminderConfigured(t)&&(!t.done||t.repeat?.length>0))&&<ReminderNotice notifications={notifications}/>}
         {bonus&&<p className="text-sm text-amb">{tr("Bônus de sequência ativo: +10% duks")}</p>}
+        <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="flex gap-1 text-sm">
           {['Todas','Pendentes','Concluídas'].map(f=><button key={f} onClick={()=>setFilter(f)} aria-pressed={filter===f} className={'px-3 py-1.5 rounded-lg '+(filter===f?'bg-line':'text-mute')}>{tr(f)}</button>)}
         </div>
@@ -370,6 +385,7 @@ function App({userId,onLogout,storageKey,initial}){
           {[['auto','Automática'],['manual','Manual']].map(([mode,label])=><button key={mode} type="button"
             onClick={()=>setData(d=>({...d,taskSort:mode}))} aria-pressed={(data.taskSort||'auto')===mode}
             className={'px-2.5 py-1.5 rounded-lg '+((data.taskSort||'auto')===mode?'bg-line font-semibold':'text-mute')}>{tr(label)}</button>)}
+        </div>
         </div>
         <ul className="space-y-2">
           <AnimatePresence initial={false}>
@@ -436,9 +452,10 @@ function App({userId,onLogout,storageKey,initial}){
       </AnimatePresence>
     </main>
     </div>
-    <aside id="mobile-calendar" className="mt-4 pb-6 lg:mt-0 lg:pb-4 lg:pt-4 lg:sticky lg:top-0 lg:self-start lg:min-h-[100dvh] lg:flex lg:flex-col lg:justify-end order-2 lg:order-1">
-      <Calendar tasks={tasks} projects={projects} today={today} onProject={id=>{setActiveProject(id);setEditing(null);setView('projetos')}} onOpen={openTask} onAdd={date=>beginTask('','',date)}/>
+    <aside id="mobile-calendar" className="mt-3 pb-6 lg:mt-0 lg:pb-0 lg:sticky lg:top-20 lg:self-start lg:min-h-[calc(100dvh-104px)] lg:flex lg:flex-col lg:justify-end lg:order-1">
+      <Calendar tasks={tasks} projects={projects} today={today} openRequest={calendarRequest} onToggle={toggle} onProject={id=>{setActiveProject(id);setEditing(null);setView('projetos')}} onOpen={openTask} onAdd={date=>beginTask('','',date)}/>
     </aside>
+    </div>
     <AchievementToast ids={newBadges} onClose={()=>setNewBadges([])} onOpen={()=>{setNewBadges([]);setEditing(null);setView('conquistas')}}/>
   </div></MotionConfig>;
 }

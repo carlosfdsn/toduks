@@ -1,3 +1,4 @@
+import { validNewDate } from './schedule.js';
 import { reminderMode, reminderUnit, reminderOffset, reminderConfigured } from './reminderRules.js';
 import { t as tr, locale, translatedCategory } from './i18n.js';
 import { motion } from 'framer-motion';
@@ -51,7 +52,7 @@ function DateField({ icon, title, value, min, onChange, time, onTime }) {
   const openPicker = (e) => { try { e.target.showPicker(); } catch {} };
   return (
     <Section icon={icon} title={title}>
-      <input type="date" aria-label={title} min={min} value={value} onClick={openPicker} onChange={(e) => onChange(e.target.value)}
+      <input type="date" aria-label={title} min={min} value={value} onClick={openPicker} onChange={(e) => {if(!min||validNewDate(e.target.value,min))onChange(e.target.value);}}
         className={'w-full h-11 bg-bg border rounded-xl px-3 text-sm cursor-pointer focus:border-amb ' + (value ? 'border-amb text-fg' : 'border-line text-mute')} />
       {onTime && <TimeField title={title} value={time} onChange={onTime} disabled={!value} />}
       <div className="flex gap-1.5 flex-wrap">
@@ -116,7 +117,7 @@ function ReminderField({ task, onChange, notifications }) {
   </Section>;
 }
 
-export function Planning({ priority, deadline, deadlineTime, reminder, notifications, showDeadline, onPriority, onDeadline, onDeadlineTime, onReminder }) {
+export function Planning({ priority, deadline, deadlineTime, reminder, notifications, showDeadline, repeatStart, onRepeatStart, onPriority, onDeadline, onDeadlineTime, onReminder }) {
   return (
     <div className="space-y-4">
       <Section icon={Flag} title={tr("Prioridade")}>
@@ -131,8 +132,8 @@ export function Planning({ priority, deadline, deadlineTime, reminder, notificat
         </div>
       </Section>
       <div className="grid gap-4 sm:grid-cols-2">
-        {showDeadline ? <DateField icon={CalendarDays} title={tr("Vencimento")} value={deadline} onChange={onDeadline} time={deadlineTime} onTime={onDeadlineTime} />
-          : onDeadlineTime && <Section icon={CalendarDays} title={tr("Horário da tarefa")}><TimeField title={tr("Horário da tarefa")} value={deadlineTime} onChange={onDeadlineTime} /></Section>}
+        {showDeadline ? <DateField icon={CalendarDays} title={tr("Vencimento")} min={dayKey()} value={deadline} onChange={onDeadline} time={deadlineTime} onTime={onDeadlineTime} />
+          : onDeadlineTime && <div className="space-y-3">{onRepeatStart&&<DateField icon={CalendarDays} title={tr("Início da repetição")} min={dayKey()} value={repeatStart||dayKey()} onChange={v=>onRepeatStart(v||dayKey())}/>}<Section icon={CalendarDays} title={tr("Horário da tarefa")}><TimeField title={tr("Horário da tarefa")} value={deadlineTime} onChange={onDeadlineTime} /></Section></div>}
         {onReminder && <ReminderField task={reminder} onChange={onReminder} notifications={notifications}/>}
       </div>
     </div>

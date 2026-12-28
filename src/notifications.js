@@ -103,7 +103,7 @@ export function useTaskNotifications(tasks, userId, language, openTask) {
   const [limited, setLimited] = useState(false);
   const [revision, setRevision] = useState(0);
   const open = useRef(openTask); open.current = openTask;
-  const signature = JSON.stringify(tasks.map(t => [t.id,t.title,t.desc,t.done,t.doneOn,t.repeat,t.deadline,t.deadlineTime,t.remind,t.remindTime,t.reminderMode,t.reminderOffset,t.reminderUnit]));
+  const signature = JSON.stringify(tasks.map(t => [t.id,t.title,t.desc,t.done,t.doneOn,t.doneDates,t.createdOn,t.repeatStart,t.repeat,t.deadline,t.deadlineTime,t.remind,t.remindTime,t.reminderMode,t.reminderOffset,t.reminderUnit]));
   useEffect(() => {
     let alive = true, busy = false;
     const refresh = async () => {
