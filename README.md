@@ -2,6 +2,8 @@
 
 **English** | [Português](README.pt-BR.md)
 
+**Links:** [Landing page](https://toduks.vercel.app/) · [Web app](https://toduks-app.vercel.app/)
+
 A gamified to-do app: finishing tasks earns duks, which you spend on rewards you choose (R$ 1.00 = 1,000 duks). The app's interface is in Portuguese.
 
 ## Features
