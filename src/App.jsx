@@ -1,6 +1,6 @@
 import { t as tr, setLanguage, language } from './i18n.js';
 import { useState, useEffect, useRef } from 'react';
-import { Tag, Repeat, Sun, Moon, Plus, Check, Settings as Gear } from 'lucide-react';
+import { Tag, Repeat, Sun, Moon, Plus, Check, ArrowUp, ArrowDown, Settings as Gear } from 'lucide-react';
 import { motion, AnimatePresence, MotionConfig, animate, useReducedMotion } from 'framer-motion';
 import confetti from 'canvas-confetti';
 import { supabase } from './supabase.js';
@@ -201,6 +201,7 @@ function App({userId,onLogout,storageKey,initial}){
   const open=rewards.filter(r=>!r.redeemed);
   open.sort((a,b)=>sortOrder==='asc'?a.price-b.price:b.price-a.price);
   const got=rewards.filter(r=>r.redeemed);
+  const sortLabel=tr(sortOrder==='asc'?'Preço: menor → maior':'Preço: maior → menor');
 
   return <MotionConfig reducedMotion={prefs.motion?'user':'always'}><div className="max-w-2xl mx-auto px-4">
     <header className="flex items-center justify-between py-4 border-b border-line">
@@ -271,7 +272,7 @@ function App({userId,onLogout,storageKey,initial}){
       <section className="space-y-4 min-w-0">
         <div className="flex items-center justify-between gap-3">
           <h2 className="font-display text-xl font-bold">{tr("Loja de recompensas")}</h2>
-          <button type="button" aria-pressed={sortOrder==='desc'} onClick={()=>setSortOrder(v=>v==='asc'?'desc':'asc')} className={box+' px-3 py-2 text-sm shrink-0'}>{tr(sortOrder==='asc'?"Menor → maior":"Maior → menor")}</button>
+          <button type="button" aria-label={sortLabel} title={sortLabel} aria-pressed={sortOrder==='desc'} onClick={()=>setSortOrder(v=>v==='asc'?'desc':'asc')} className={box+' h-10 w-10 grid place-items-center shrink-0 hover:!border-amb'}>{sortOrder==='asc'?<ArrowUp size={18}/>:<ArrowDown size={18}/>}</button>
         </div>
         <form onSubmit={addReward} className={box+' flex gap-2 p-1.5 pl-4 focus-within:!border-amb'}>
           <input className={input+' flex-1'} value={item} onChange={e=>setItem(e.target.value)} placeholder={tr("O que você quer?")} aria-label={tr("Item desejado")}/>
