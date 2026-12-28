@@ -1,3 +1,4 @@
+import { normalizeProjects, projectLink, normalizeAchievements } from './productivity.js';
 import { reminderMode, reminderOffset, reminderUnit } from './reminderRules.js';
 export const dayKey = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 export const timeKey = (d = new Date()) => `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
@@ -25,7 +26,7 @@ export const PRIORITIES = ['Baixa', 'Média', 'Alta'];
 export const PRIORITY_PERCENT = [90, 100, 120];
 export const STREAK_DAYS = 7;
 export const BONUS = 1.1;
-export const EMPTY = { balance: 0, log: {}, tasks: [], rewards: [], cats: {}, history: [], taskOrder: {}, taskSort: 'auto' };
+export const EMPTY = { balance: 0, log: {}, tasks: [], rewards: [], cats: {}, history: [], taskOrder: {}, taskSort: 'auto', projects: [], achievements: {} };
 
 export const norm = (s) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 export const allCats = (custom) => ({ ...DEFAULT_CATS, ...custom });
@@ -131,10 +132,12 @@ export function normalize(d) {
     .filter(([k, c]) => /^c[a-z0-9]+$/.test(k) && isObj(c) && str(c.label) && Number.isSafeInteger(c.duks) && c.duks >= 1)
     .map(([k, c]) => [k, { label: c.label, duks: Math.round(c.duks), words: str(c.words) }]));
   const cats = allCats(custom);
+  const projects = normalizeProjects(d.projects);
   const tasks = list(d.tasks).filter((t) => str(t.id) && str(t.title)).map((t) => {
     const ids = Array.isArray(t.cats) ? t.cats.filter((k) => Object.hasOwn(cats, k)) : [];
     return {
       ...t,
+      ...projectLink(t, projects),
       cats: ids.length ? ids : ['pessoal'],
       repeat: Array.isArray(t.repeat) ? t.repeat.filter((n) => Number.isInteger(n) && n >= 0 && n <= 6) : [],
       subs: list(t.subs).filter((s) => str(s.id) && str(s.title)),
@@ -154,6 +157,7 @@ export function normalize(d) {
   const taskIds = new Set(tasks.map((t) => t.id));
   return {
     balance: d.balance,
+    projects, achievements: normalizeAchievements(d.achievements),
     log: Object.fromEntries(Object.entries(isObj(d.log) ? d.log : {}).filter(([k, n]) => date(k) && Number.isFinite(n))),
     tasks,
     taskSort: d.taskSort === 'manual' || (d.taskSort !== 'auto' && GROUPS.some((name) => Array.isArray(d.taskOrder?.[name]) && d.taskOrder[name].length)) ? 'manual' : 'auto',

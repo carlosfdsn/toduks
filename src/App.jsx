@@ -1,7 +1,7 @@
 import { t as tr, setLanguage, language } from './i18n.js';
 import { useState, useEffect, useRef } from 'react';
 import { flushSync } from 'react-dom';
-import { Tag, Repeat, Sun, Moon, Plus, Check, ArrowUp, ArrowDown, Settings as Gear } from 'lucide-react';
+import { Tag, Repeat, Sun, Moon, Plus, Check, ArrowUp, ArrowDown, Settings as Gear, CalendarDays } from 'lucide-react';
 import { motion, AnimatePresence, MotionConfig, animate, useReducedMotion } from 'framer-motion';
 import confetti from 'canvas-confetti';
 import { useTaskNotifications } from './notifications.js';
@@ -15,6 +15,11 @@ import { useTouchReorder } from './touchReorder.js';
 import History from './History.jsx';
 import Settings from './Settings.jsx';
 import Install from './Install.jsx';
+import Calendar from './Calendar.jsx';
+import Projects, { ProjectPicker } from './Projects.jsx';
+import QuickTask from './QuickTask.jsx';
+import Achievements, { AchievementToast } from './Achievements.jsx';
+import { removeProject, removeGoal, projectLink, unlockAchievements } from './productivity.js';
 import { loadPrefs, savePrefs, applyAppearance, isDark } from './prefs.js';
 
 const DEFAULT_REMINDER={reminderMode:'none',reminderOffset:30,reminderUnit:'minutes',remind:'',remindTime:''};
@@ -142,12 +147,33 @@ function App({userId,onLogout,storageKey,initial}){
   const [price,setPrice]=useState('');
   const [sortOrder,setSortOrder]=useState('asc');
   const {balance,tasks,rewards,log}=data;
+  const projects=data.projects||[];
+  const [activeProject,setActiveProject]=useState('');
+  const [draftProject,setDraftProject]=useState({projectId:'',goalId:''});
+  const [newBadges,setNewBadges]=useState([]);
+  const seenBadges=useRef(data.achievements||{});
+  const titleRef=useRef(null),focusDraft=useRef(false);
   const [repeat,setRepeat]=useState([]);
   const [now,setNow]=useState(()=>new Date());
   const today=dayKey(now), nowTime=timeKey(now);
   // Atualiza vencimentos e virada do dia mesmo com o app aberto.
   useEffect(()=>{const i=setInterval(()=>setNow(new Date()),10000);return ()=>clearInterval(i)},[]);
   const [view,setView]=useState('tarefas');
+  useEffect(()=>{setData(d=>unlockAchievements(d,today));},[data,today]);
+  useEffect(()=>{
+    const earned=data.achievements||{};
+    const ids=Object.keys(earned).filter(id=>!seenBadges.current[id]);
+    seenBadges.current=earned;
+    if(ids.length){setNewBadges(ids);play('redeem');}
+  },[data.achievements]);
+  useEffect(()=>{if(!newBadges.length)return;const timer=setTimeout(()=>setNewBadges([]),6500);return ()=>clearTimeout(timer);},[newBadges]);
+  const beginTask=(projectId='',goalId='',date='')=>{
+    setDraftProject({projectId,goalId});setRepeat([]);setDeadline(date);setDeadlineTime('');setFilter('Todas');setEditing(null);
+    focusDraft.current=true;setView('tarefas');
+    if(titleRef.current){titleRef.current.focus();titleRef.current.scrollIntoView({block:'nearest'});focusDraft.current=false;}
+  };
+  const openTask=id=>{setView('tarefas');setFilter('Todas');setEditing(id);};
+
   const toggleTheme=e=>{play('toggle');setPref('theme',dark?'light':'dark',e)};
 
   const [picked,setPicked]=useState(null);
@@ -164,14 +190,22 @@ function App({userId,onLogout,storageKey,initial}){
   const selected=(picked??detect(title,cats)).filter(k=>cats[k]);
   const addTask=()=>{
     if(!title.trim()||!selected.length)return;
-    setData(d=>({...d,tasks:[{id:uid(),title:title.trim(),cats:selected,repeat,done:false,priority,deadline:repeat.length?'':deadline,deadlineTime:repeat.length||deadline?deadlineTime:'',...reminder,desc:'',subs:[]},...d.tasks]}));
+    setData(d=>({...d,tasks:[{id:uid(),title:title.trim(),cats:selected,repeat,done:false,priority,deadline:repeat.length?'':deadline,deadlineTime:repeat.length||deadline?deadlineTime:'',...reminder,...projectLink(draftProject,d.projects||[]),desc:'',subs:[]},...d.tasks]}));
     setTitle('');
+    setDraftProject({projectId:'',goalId:''});
     setPicked(null);
     setRepeat([]);
     setPriority(prefs.priority);
     setDeadline('');setDeadlineTime('');setReminder(DEFAULT_REMINDER);
     play('add');
   };
+  const addQuick=parsed=>{
+    const ids=detect(parsed.title,cats);
+    setData(d=>({...d,tasks:[{id:uid(),title:parsed.title,cats:ids.length?ids:['pessoal'],repeat:[],done:false,priority:parsed.priority??prefs.priority,deadline:parsed.deadline||deadline,deadlineTime:parsed.deadlineTime,...DEFAULT_REMINDER,...projectLink(draftProject,d.projects||[]),desc:'',subs:[]},...d.tasks]}));
+    setFilter('Todas');play('add');
+  };
+  const saveProject=p=>setData(d=>({...d,projects:(d.projects||[]).some(x=>x.id===p.id)?d.projects.map(x=>x.id===p.id?{...p,goals:x.goals}:x):[...(d.projects||[]),p]}));
+  const saveGoal=(id,g)=>setData(d=>({...d,projects:d.projects.map(p=>p.id!==id?p:{...p,goals:p.goals.some(x=>x.id===g.id)?p.goals.map(x=>x.id===g.id?g:x):[...p.goals,g]})}));
   const toggle=(id,e)=>{
     const done=isDone(tasks.find(x=>x.id===id),today);
     play(done?'undo':'done');
@@ -241,7 +275,7 @@ function App({userId,onLogout,storageKey,initial}){
     };
   };
 
-  const notifications=useTaskNotifications(tasks,userId,prefs.language,id=>{if(tasks.some(t=>t.id===id)){setView('tarefas');setFilter('Todas');setEditing(id)}});
+  const notifications=useTaskNotifications(tasks,userId,prefs.language,id=>{if(tasks.some(t=>t.id===id))openTask(id)});
   const remove=(list,id)=>{if(prefs.confirmDelete&&!confirm(tr("Remover este item?")))return;play('del');setData(d=>({...d,[list]:d[list].filter(x=>x.id!==id)}))};
   const patchReward=(id,p)=>setData(d=>({...d,rewards:d.rewards.map(r=>r.id===id?{...r,...p}:r)}));
   const redeem=id=>{play('redeem');party({particleCount:180,spread:100,origin:{y:.7}});setData(d=>{
@@ -261,15 +295,24 @@ function App({userId,onLogout,storageKey,initial}){
 
   const list=tasks.map(t=>({...t,done:isDone(t,today),due:isDue(t,today)}));
   const shown=list.filter(t=>filter==='Todas'||(filter==='Concluídas'?t.done:!t.done&&t.due));
+  const renderTask=(t,drag={enabled:false})=><Task key={t.id} t={t} cats={cats} today={today} nowTime={nowTime} notifications={notifications} projects={projects}
+    value={t.done?creditedWorth(t,cats):taskWorth(t.cats,cats,t.priority,bonus)}
+    open={editing===t.id} onOpen={()=>setEditing(t.id)} onClose={()=>setEditing(null)}
+    onToggle={e=>toggle(t.id,e)} onRemove={()=>remove('tasks',t.id)}
+    drag={drag} confirmDelete={prefs.confirmDelete} onSubAction={action=>subAction(t.id,action)}
+    onPatch={p=>patchTask(t.id,p)} onPriority={p=>changePriority(t.id,p)} onCats={k=>changeCat(t.id,k)} onRepeat={v=>changeRepeat(t.id,v)}/>;
+  const renderProjectTasks=items=><ul className="space-y-2">{groupTasks(items,today,{},nowTime).flatMap(([,ts])=>ts.map(t=>renderTask(t)))}</ul>;
   const open=rewards.filter(r=>!r.redeemed);
   open.sort((a,b)=>sortOrder==='asc'?a.price-b.price:b.price-a.price);
   const got=rewards.filter(r=>r.redeemed);
   const sortLabel=tr(sortOrder==='asc'?'Preço: menor → maior':'Preço: maior → menor');
 
-  return <MotionConfig reducedMotion={prefs.motion?'user':'always'}><div className="max-w-2xl mx-auto px-4">
+  return <MotionConfig reducedMotion={prefs.motion?'user':'always'}><div className="max-w-6xl mx-auto px-4 sm:px-6 lg:grid lg:grid-cols-[300px_minmax(0,1fr)] lg:gap-7">
+    <div className="min-w-0 lg:order-2">
     <header className="flex items-center justify-between py-4 border-b border-line">
       <h1 className="flex items-center gap-2 font-display text-3xl font-bold tracking-tight"><img src="/logo.svg" alt="" className="h-10 w-auto"/><span className="sr-only sm:not-sr-only">Toduks</span></h1>
       <div className="flex items-center gap-2">
+        <button type="button" aria-label={tr("Calendário")} onClick={()=>document.getElementById("mobile-calendar")?.scrollIntoView({behavior:"smooth",block:"start"})} className={box+' h-11 w-10 lg:hidden grid place-items-center'}><CalendarDays size={18}/></button>
         <div className={box+' h-11 px-3 flex items-center gap-2'} aria-live="polite">
           <Duk className="w-6 h-6"/>
           <Balance value={balance}/>
@@ -286,9 +329,9 @@ function App({userId,onLogout,storageKey,initial}){
 
     {prefs.streak&&view!=='ajustes'&&<div className="mt-6"><Streak log={log} today={today}/></div>}
 
-    <nav className={box+' grid grid-cols-3 gap-1 p-1 mt-6 text-sm sm:text-base'}>
-      {[['tarefas','Tarefas'],['loja','Loja'],['historico','Histórico']].map(([id,label])=>
-        <button key={id} onClick={()=>{if(view!==id){play('toggle');setView(id)}}} aria-current={view===id?'page':undefined} className="relative py-2 rounded-lg font-display font-semibold">
+    <nav className={box+' grid grid-cols-5 gap-1 p-1 mt-6 text-[11px] sm:text-sm'}>
+      {[['tarefas','Tarefas'],['projetos','Projetos'],['conquistas','Conquistas'],['loja','Loja'],['historico','Histórico']].map(([id,label])=>
+        <button key={id} onClick={()=>{if(view!==id){play('toggle');setEditing(null);setView(id)}}} aria-current={view===id?'page':undefined} className="relative py-2 rounded-lg font-display font-semibold">
           {view===id&&<motion.span layoutId="tab" className="absolute inset-0 rounded-lg bg-line" transition={{type:'spring',stiffness:500,damping:35}}/>}
           <span className="relative">{tr(label)}</span>
         </button>)}
@@ -300,19 +343,21 @@ function App({userId,onLogout,storageKey,initial}){
       {view==='tarefas'?
       <section className="space-y-4 min-w-0">
         <h2 className="font-display text-xl font-bold">{tr("Tarefas")}</h2>
+        <QuickTask today={today} priority={prefs.priority} defaultDate={deadline} projectName={projects.find(p=>p.id===draftProject.projectId)?.title} onAdd={addQuick}/>
         <form onSubmit={e=>{e.preventDefault();addTask()}} className={box+' flex gap-2 p-1.5 pl-4 focus-within:!border-amb'}>
-          <input className={input+' flex-1'} value={title} onChange={e=>{setTitle(e.target.value);if(!e.target.value)setPicked(null)}} placeholder={tr("O que precisa ser feito?")} aria-label={tr("Nova tarefa")}/>
+          <input ref={node=>{titleRef.current=node;if(node&&focusDraft.current){node.focus();node.scrollIntoView({block:'nearest'});focusDraft.current=false;}}} className={input+' flex-1'} value={title} onChange={e=>{setTitle(e.target.value);if(!e.target.value)setPicked(null)}} placeholder={tr("O que precisa ser feito?")} aria-label={tr("Nova tarefa")}/>
           <button disabled={!selected.length||!title.trim()} aria-label={tr("Adicionar tarefa")} className={primary+' p-2'}><Plus size={20}/></button>
         </form>
-        {title.trim()&&<div className={box+' p-4 space-y-5'}>
+        {(title.trim()||deadline||draftProject.projectId)&&<div className={box+' p-4 space-y-5'}>
           <Planning priority={priority} deadline={deadline} deadlineTime={deadlineTime} reminder={{...reminder,deadline,deadlineTime,repeat}} notifications={notifications} showDeadline={!repeat.length}
             onPriority={setPriority} onDeadline={v=>{setDeadline(v);if(!v)setDeadlineTime('')}} onDeadlineTime={setDeadlineTime}
             onReminder={p=>setReminder(r=>({...r,...p}))}/>
+          <ProjectPicker projects={projects} value={draftProject} onChange={p=>setDraftProject(v=>({...v,...p}))}/>
           <Section icon={Tag} title={tr("Categorias")}><Chips cats={cats} selected={selected} onToggle={k=>setPicked(flip(selected,k))}/></Section>
           <Section icon={Repeat} title={tr("Repetir")}><RepeatPicker value={repeat} onChange={setRepeat}/></Section>
           <div className="flex items-center justify-between gap-3 border-t border-line pt-4">
             <p className="text-sm text-mute">{selected.length?<>{tr("Vale")} <span className="font-mono text-amb">+{num(taskWorth(selected,cats,priority,bonus))} <Duk/></span>{selected.length>1&&tr(" (maior categoria)")}</>:tr("Escolha pelo menos uma categoria.")}</p>
-            <button type="button" onClick={addTask} disabled={!selected.length} className={primary+' px-4 py-2 text-sm shrink-0'}>{tr("Adicionar")}</button>
+            <button type="button" onClick={addTask} disabled={!selected.length||!title.trim()} className={primary+' px-4 py-2 text-sm shrink-0'}>{tr("Adicionar")}</button>
           </div>
         </div>}
         {tasks.some(t=>reminderConfigured(t)&&(!t.done||t.repeat?.length>0))&&<ReminderNotice notifications={notifications}/>}
@@ -330,17 +375,16 @@ function App({userId,onLogout,storageKey,initial}){
           <AnimatePresence initial={false}>
           {groupTasks(shown,today,data.taskSort==='manual'?data.taskOrder:{},nowTime).flatMap(([group,items])=>[
             <motion.li layout key={group} initial={{opacity:0}} animate={{opacity:1}} exit={{opacity:0}} className={'px-1 pt-2 text-xs font-semibold uppercase tracking-wide '+(group==='Atrasadas'?'text-amb':'text-mute')}>{tr(group)}</motion.li>,
-            ...items.map((t,index)=><Task key={t.id} t={t} cats={cats} today={today} nowTime={nowTime} notifications={notifications}
-            value={t.done?creditedWorth(t,cats):taskWorth(t.cats,cats,t.priority,bonus)}
-            open={editing===t.id} onOpen={()=>setEditing(t.id)} onClose={()=>setEditing(null)}
-            onToggle={e=>toggle(t.id,e)} onRemove={()=>remove('tasks',t.id)}
-            drag={dragProps(group,items,index)} confirmDelete={prefs.confirmDelete} onSubAction={action=>subAction(t.id,action)}
-            onPatch={p=>patchTask(t.id,p)} onPriority={p=>changePriority(t.id,p)} onCats={k=>changeCat(t.id,k)} onRepeat={v=>changeRepeat(t.id,v)}/>),
+            ...items.map((t,index)=>renderTask(t,dragProps(group,items,index))),
           ])}
           </AnimatePresence>
           {!shown.length&&<li className="text-sm text-mute py-6 text-center">{tr("Nenhuma tarefa neste filtro.")}</li>}
         </ul>
       </section>
+      :view==='projetos'?<Projects projects={projects} tasks={list} today={today} selected={activeProject} onSelect={setActiveProject} onSave={saveProject}
+        onDelete={id=>setData(d=>removeProject(d,id))} onGoal={saveGoal} onRemoveGoal={(p,g)=>setData(d=>removeGoal(d,p,g))}
+        onAddTask={(p,g)=>beginTask(p,g)} renderTasks={renderProjectTasks}/>
+      :view==='conquistas'?<Achievements data={data} today={today}/>
       :view==='loja'?
       <section className="space-y-4 min-w-0">
         <div className="flex items-center justify-between gap-3">
@@ -391,5 +435,10 @@ function App({userId,onLogout,storageKey,initial}){
       </motion.div>
       </AnimatePresence>
     </main>
+    </div>
+    <aside id="mobile-calendar" className="mt-4 pb-6 lg:mt-0 lg:pb-4 lg:pt-4 lg:sticky lg:top-0 lg:self-start lg:min-h-[100dvh] lg:flex lg:flex-col lg:justify-end order-2 lg:order-1">
+      <Calendar tasks={tasks} projects={projects} today={today} onProject={id=>{setActiveProject(id);setEditing(null);setView('projetos')}} onOpen={openTask} onAdd={date=>beginTask('','',date)}/>
+    </aside>
+    <AchievementToast ids={newBadges} onClose={()=>setNewBadges([])} onOpen={()=>{setNewBadges([]);setEditing(null);setView('conquistas')}}/>
   </div></MotionConfig>;
 }

@@ -1,3 +1,4 @@
+import { ProjectPicker, ProjectDot } from './Projects.jsx';
 import { reminderMode } from './reminderRules.js';
 import { t as tr, translatedCategory } from './i18n.js';
 import { useState, useEffect, useRef } from 'react';
@@ -9,7 +10,7 @@ import { box, field, num, Duk, dateWithTime, card, Del, Chips, Planning, Section
 
 const iconButton = 'p-2 rounded-lg text-mute hover:text-fg hover:bg-line shrink-0';
 
-function TaskModal({ t, value, cats, today, nowTime, notifications, onClose, onPatch, onPriority, onCats, onRepeat, onSubAction, confirmDelete }) {
+function TaskModal({ t, value, cats, today, nowTime, notifications, projects=[], onClose, onPatch, onPriority, onCats, onRepeat, onSubAction, confirmDelete }) {
   const ref = useRef(null);
   const [editing, setEditing] = useState(false);
   const [title, setTitle] = useState(t.title);
@@ -48,7 +49,9 @@ function TaskModal({ t, value, cats, today, nowTime, notifications, onClose, onP
     onSubAction({ type: 'remove', id: s.id });
     if (subEdit === s.id) cancelSub();
   };
+  const project=projects.find(p=>p.id===t.projectId);
   const info = [
+    project && {icon:Tag,label:tr("Projeto"),value:project.title+(project.goals.find(g=>g.id===t.goalId)?' · '+project.goals.find(g=>g.id===t.goalId).title:'')},
     { icon: Tag, label: tr("Categoria"), value: t.cats.map((k) => cats[k] ? translatedCategory(k, cats[k]) : '').join(', ') },
     { icon: Flag, label: tr("Prioridade"), value: tr(PRIORITIES[t.priority]) },
     t.repeat.length > 0 && { icon: Repeat, label: tr("Repete"), value: repeatLabel(t.repeat) + (t.deadlineTime ? ' · ' + t.deadlineTime : '') },
@@ -121,6 +124,7 @@ function TaskModal({ t, value, cats, today, nowTime, notifications, onClose, onP
             onDeadline={(deadline) => onPatch({ deadline, ...(!deadline && { deadlineTime: '' }) })}
             onDeadlineTime={(deadlineTime) => onPatch({ deadlineTime })}
             onReminder={onPatch} />
+          <ProjectPicker projects={projects} value={t} onChange={onPatch}/>
           <p className="text-sm text-mute">{tr("Vale")} <span className="font-mono text-amb">+{num(value)} <Duk /></span></p>
           <Section icon={Tag} title={tr("Categorias")}><Chips cats={cats} selected={t.cats} onToggle={onCats} /></Section>
           <Section icon={Repeat} title={tr("Repetir")}><RepeatPicker value={t.repeat} onChange={onRepeat} /></Section>
@@ -132,6 +136,7 @@ function TaskModal({ t, value, cats, today, nowTime, notifications, onClose, onP
 
 export default function Task({ t, value, today, nowTime, open, onOpen, onClose, onToggle, onRemove, drag, ...modal }) {
   const [moveMenu, setMoveMenu] = useState(false);
+  const project=modal.projects?.find(p=>p.id===t.projectId);
   const repeating = t.repeat?.length > 0;
   const late = isLate(t, today, nowTime);
   return (
@@ -158,6 +163,7 @@ export default function Task({ t, value, today, nowTime, open, onOpen, onClose, 
       </button>
       <button type="button" data-reorder-surface onClick={onOpen} aria-haspopup="dialog" className="flex-1 min-w-0 self-stretch text-left select-none">
         <span className="flex items-center gap-2 min-w-0"><PriorityDot priority={t.priority} /><span className={'min-w-0 break-words ' + (t.done ? 'line-through text-mute' : '')}>{t.title}</span></span>
+        {project&&<span className="flex items-center gap-1 mt-1 text-xs text-mute"><ProjectDot color={project.color}/>{project.title}</span>}
         {t.desc && <span className="block mt-1 text-xs leading-relaxed text-mute whitespace-pre-wrap break-words [overflow-wrap:anywhere]">{t.desc}</span>}
         <span className={'flex items-center gap-1 mt-1 text-xs ' + (late ? 'text-amb' : 'text-mute')}>
           {repeating ? <Repeat size={13} className="shrink-0" /> : <CalendarDays size={13} className="shrink-0" />}

@@ -127,6 +127,13 @@ Você continua decidindo se e quando adquirir a recompensa no mundo real.
 - Reordenar manualmente dentro de cada grupo de datas, arrastando com o mouse, segurando por 600 ms em telas sensíveis ao toque ou usando os controles de teclado/botões. A reordenação manual não altera prazos nem prioridades.
 - Criar categorias personalizadas ou utilizar sugestões por palavras-chave.
 
+### Calendário, projetos e tarefas rápidas
+
+- Calendário mensal/semanal com agenda diária, navegação, prazos de tarefas, recorrências, projetos e objetivos. No desktop, fica na parte inferior da coluna esquerda; no celular, abaixo do conteúdo, com atalho no cabeçalho.
+- Projetos com nome, descrição, cor, prazo, objetivos editáveis e progresso. Tarefas podem pertencer a um projeto e a um objetivo; as subtarefas continuam dentro da tarefa. Excluir um projeto ou objetivo desvincula, mas não apaga, as tarefas.
+- Progresso do projeto calculado pelos objetivos e tarefas concluídos; subtarefas são exibidas separadamente. Uma tarefa recorrente conta quando possui uma conclusão registrada.
+- Tarefas rápidas: escreva `Estudar amanhã às 15h !alta`, `Revisar sexta às 9` ou `Reunião 05/01 18:30`. A prévia mostra título, data, horário e prioridade. A interpretação é por regras locais, sem IA; texto não reconhecido permanece no título.
+
 ### Gamificação e consistência
 
 - Prévia dinâmica do valor da tarefa de acordo com a categoria e a prioridade.
@@ -134,6 +141,7 @@ Você continua decidindo se e quando adquirir a recompensa no mundo real.
 - Progresso para conquistar recompensas e histórico de resgates.
 - Calendário de atividade, sequência atual e maior sequência.
 - Sons, animações e confetes opcionais na conclusão de tarefas.
+- 12 conquistas permanentes com medalhas de bronze, prata e ouro, critérios, progresso, data de desbloqueio e aviso visual. Não alteram o saldo de duks.
 
 ### Conta, preferências e dados
 
@@ -207,6 +215,11 @@ toduks/
 │   ├── App.jsx           Telas de tarefas e recompensas
 │   ├── Auth.jsx          Autenticação e recuperação de senha
 │   ├── Task.jsx          Cartões, editor de tarefas e subtarefas
+│   ├── Calendar.jsx      Calendário e agenda
+│   ├── Projects.jsx      Projetos e objetivos
+│   ├── QuickTask.jsx     Criação rápida de tarefas
+│   ├── Achievements.jsx  Conquistas e medalhas
+│   ├── productivity.js   Regras de produtividade
 │   ├── data.js           Regras de negócio e normalização dos dados
 │   ├── reminderRules.js  Regras de agendamento
 │   ├── notifications.js Notificações por dispositivo
@@ -223,6 +236,7 @@ toduks/
 │   └── ui.jsx            Componentes de interface compartilhados
 ├── public/               Logo, ícone de duks e ícones do PWA
 ├── landing/              Página de apresentação do produto
+├── tests/productivity.test.js  Testes de produtividade
 ├── tests/reminders.test.js  Testes de lembretes
 ├── tests/tasks.test.js   Testes das regras de negócio JavaScript
 ├── android/              Projeto Android com Capacitor

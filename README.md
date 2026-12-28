@@ -127,6 +127,13 @@ You still decide whether and when to obtain the real-world reward.
 - Reorder manually within each date group using drag-and-drop, a 600 ms long press on touch screens, or keyboard/button controls. Manual reordering does not change deadlines or priority.
 - Create custom categories or use keyword-based suggestions.
 
+### Calendar, projects and quick tasks
+
+- Monthly/weekly calendar with daily agenda, navigation, task deadlines, recurring tasks, project and goal deadlines. On desktop it sits at the bottom of the left column; on mobile it appears below the content, with a header shortcut.
+- Projects have a name, description, color, deadline, editable goals and progress. Tasks can belong to a project and a goal; subtasks remain inside their parent task. Deleting a project or goal unlinks rather than deletes its tasks.
+- Project progress is calculated from completed goals and tasks; subtasks are displayed separately. A recurring task counts once it has a recorded completion.
+- Quick tasks: enter `Study tomorrow at 3pm !high`, `Review Friday at 9` or `Meeting 05/01 18:30` (day/month). A preview shows title, date, time and priority. Parsing is rule-based, not AI; unrecognized text remains in the title.
+
 ### Gamification and consistency
 
 - Live reward preview based on priority and category.
@@ -134,6 +141,7 @@ You still decide whether and when to obtain the real-world reward.
 - Progress toward rewards and redemption history.
 - Streak calendar showing recent activity, current streak and best streak.
 - Optional completion sounds, animations and confetti.
+- 12 permanent achievements with bronze, silver and gold medals, criteria, progress, unlock dates and visual celebration. They do not change the duks balance.
 
 ### Accounts, preferences and data
 
@@ -193,7 +201,7 @@ flowchart LR
 
 ### Data and synchronization
 
-Supabase stores one row per user in `public.toduks_data`, keyed by `user_id`, containing the JSONB application state and `updated_at`. The state includes tasks, rewards, categories, balance, streak activity, manual order and transaction history.
+Supabase stores one row per user in `public.toduks_data`, keyed by `user_id`, containing the JSONB application state and `updated_at`. The state includes tasks, rewards, categories, balance, streak activity, manual order, projects, achievement unlocks and transaction history.
 
 The frontend saves a local copy and uploads changes after a short delay. If the network fails it retains pending changes and retries. This is snapshot synchronization rather than real-time per-record merging: editing the same data simultaneously on multiple devices can cause conflicts or overwrite an earlier snapshot.
 
@@ -207,6 +215,11 @@ toduks/
 │   ├── App.jsx           Main task and reward screens
 │   ├── Auth.jsx          Authentication and password recovery
 │   ├── Task.jsx          Task cards, task editor and subtasks
+│   ├── Calendar.jsx      Calendar and agenda
+│   ├── Projects.jsx      Projects and goals
+│   ├── QuickTask.jsx     Quick task creation
+│   ├── Achievements.jsx  Achievements and medals
+│   ├── productivity.js   Productivity rules
 │   ├── data.js           Business rules and data normalization
 │   ├── reminderRules.js  Reminder scheduling rules
 │   ├── notifications.js Device notification delivery
@@ -223,6 +236,7 @@ toduks/
 │   └── ui.jsx            Shared UI components
 ├── public/               Logo, duks icon and PWA icons
 ├── landing/              Product landing page
+├── tests/productivity.test.js  Productivity tests
 ├── tests/reminders.test.js  Reminder tests
 ├── tests/tasks.test.js   JavaScript business-rule tests
 ├── android/              Capacitor Android project
