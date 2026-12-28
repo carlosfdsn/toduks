@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { motion, MotionConfig } from 'framer-motion';
 import { supabase } from './supabase.js';
 import App from './App.jsx';
 import { loadPrefs, applyAppearance } from './prefs.js';
@@ -15,7 +16,52 @@ function useStoredTheme() {
   useEffect(() => applyAppearance(loadPrefs()), []);
 }
 
-const field = 'w-full bg-bg border border-line rounded-lg px-3 py-2.5';
+const field = 'w-full h-12 bg-transparent border border-line rounded-xl px-4 text-fg focus:border-amb focus-visible:!outline-none';
+const panel = 'space-y-4';
+const link = 'text-sm text-mute hover:text-fg';
+const enter = { initial: { opacity: 0, y: 12 }, animate: { opacity: 1, y: 0 }, transition: { duration: .35 } };
+
+function Shell({ children }) {
+  const { motion: animated } = loadPrefs();
+  return (
+    <MotionConfig reducedMotion={animated ? 'user' : 'always'}>
+      <main className="font-auth min-h-screen grid place-items-center px-6 py-10">
+        <div className="w-full max-w-xs space-y-8">
+          <img src="/logo.svg" alt="Toduks" className="h-14 mx-auto" />
+          {children}
+        </div>
+      </main>
+    </MotionConfig>
+  );
+}
+
+function Heading({ title }) {
+  return <h1 className="font-title text-2xl font-semibold text-center">{title}</h1>;
+}
+
+function PasswordField({ value, onChange, ...props }) {
+  const [show, setShow] = useState(false);
+  return (
+    <div className="relative">
+      <input type={show ? 'text' : 'password'} required placeholder="Senha" aria-label="Senha" value={value} onChange={(e) => onChange(e.target.value)} className={field + ' pr-20'} {...props} />
+      <button type="button" onClick={() => setShow(!show)} aria-pressed={show} aria-label="Mostrar senha" className="absolute right-3 top-0 h-12 text-xs text-mute hover:text-fg">
+        {show ? 'Ocultar' : 'Mostrar'}
+      </button>
+    </div>
+  );
+}
+
+function Message({ text }) {
+  return text ? <p role="alert" className="text-sm text-center text-amb">{text}</p> : null;
+}
+
+function Submit({ busy, children }) {
+  return (
+    <motion.button disabled={busy} whileTap={{ scale: .97 }} className="w-full h-12 rounded-xl bg-amb text-[#111113] font-bold hover:brightness-105 disabled:opacity-50">
+      {busy ? 'Aguarde...' : children}
+    </motion.button>
+  );
+}
 
 function NewPassword({ onDone }) {
   const [password, setPassword] = useState('');
@@ -33,18 +79,14 @@ function NewPassword({ onDone }) {
   };
 
   return (
-    <main className="min-h-screen grid place-items-center px-4">
-      <form onSubmit={submit} className="w-full max-w-sm bg-card border border-line rounded-2xl p-6 space-y-4">
-        <h1 className="font-display text-2xl font-bold text-center">Nova senha</h1>
-        <label className="block text-sm text-mute">Senha
-          <input type="password" required minLength={8} autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} className={field + ' text-fg mt-1'} />
-        </label>
-        {msg && <p role="alert" className="text-sm text-amb">{msg}</p>}
-        <button disabled={busy} className="w-full rounded-lg bg-amb text-[#111113] font-semibold py-2.5 disabled:opacity-50">
-          {busy ? 'Aguarde...' : 'Salvar senha'}
-        </button>
-      </form>
-    </main>
+    <Shell>
+      <motion.form {...enter} onSubmit={submit} className={panel}>
+        <Heading title="Nova senha" />
+        <PasswordField autoComplete="new-password" minLength={8} value={password} onChange={setPassword} />
+        <Message text={msg} />
+        <Submit busy={busy}>Salvar senha</Submit>
+      </motion.form>
+    </Shell>
   );
 }
 
@@ -77,26 +119,19 @@ function Login() {
   };
 
   return (
-    <main className="min-h-screen grid place-items-center px-4">
-      <form onSubmit={submit} className="w-full max-w-sm bg-card border border-line rounded-2xl p-6 space-y-4">
-        <img src="/logo.svg" alt="" className="h-16 mx-auto" />
-        <h1 className="font-display text-2xl font-bold text-center">{signUp ? 'Criar conta no Toduks' : 'Entrar no Toduks'}</h1>
-        <label className="block text-sm text-mute">E-mail
-          <input type="email" required autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} className={field + ' text-fg mt-1'} />
-        </label>
-        <label className="block text-sm text-mute">Senha
-          <input type="password" required minLength={signUp ? 8 : undefined} autoComplete={signUp ? 'new-password' : 'current-password'} value={password} onChange={(e) => setPassword(e.target.value)} className={field + ' text-fg mt-1'} />
-        </label>
-        {msg && <p role="alert" className="text-sm text-amb">{msg}</p>}
-        <button disabled={busy} className="w-full rounded-lg bg-amb text-[#111113] font-semibold py-2.5 disabled:opacity-50">
-          {busy ? 'Aguarde...' : signUp ? 'Criar conta' : 'Entrar'}
-        </button>
-        {!signUp && <button type="button" disabled={busy} onClick={forgot} className="w-full text-sm text-mute underline underline-offset-4">Esqueci a senha</button>}
-        <button type="button" onClick={() => { setSignUp(!signUp); setMsg(''); }} className="w-full text-sm text-mute underline underline-offset-4">
-          {signUp ? 'Já tenho conta' : 'Criar uma conta'}
-        </button>
-      </form>
-    </main>
+    <Shell>
+      <motion.form key={String(signUp)} {...enter} onSubmit={submit} className={panel}>
+        <Heading title={signUp ? 'Criar conta' : 'Entrar'} />
+        <input type="email" required autoComplete="email" placeholder="E-mail" aria-label="E-mail" value={email} onChange={(e) => setEmail(e.target.value)} className={field} />
+        <PasswordField autoComplete={signUp ? 'new-password' : 'current-password'} minLength={signUp ? 8 : undefined} value={password} onChange={setPassword} />
+        <Message text={msg} />
+        <Submit busy={busy}>{signUp ? 'Criar conta' : 'Entrar'}</Submit>
+        <div className="flex justify-center gap-6">
+          {!signUp && <button type="button" disabled={busy} onClick={forgot} className={link}>Esqueci a senha</button>}
+          <button type="button" onClick={() => { setSignUp(!signUp); setMsg(''); }} className={link}>{signUp ? 'Já tenho conta' : 'Criar conta'}</button>
+        </div>
+      </motion.form>
+    </Shell>
   );
 }
 
@@ -120,7 +155,12 @@ export default function Gate() {
   }, []);
 
   if (!supabase) return <p className="p-6">Configure o arquivo .env.local (veja o README) e reinicie o npm run dev.</p>;
-  if (session === undefined) return <p className="p-6 text-mute">Carregando...</p>;
+  if (session === undefined) return (
+    <div role="status" className="min-h-screen grid place-items-center">
+      <img src="/logo.svg" alt="" className="h-14 animate-pulse" />
+      <span className="sr-only">Carregando...</span>
+    </div>
+  );
   if (!session) return <Login />;
   if (recovery) return <NewPassword onDone={() => setRecovery(false)} />;
   return <App key={session.user.id} userId={session.user.id} onLogout={() => supabase.auth.signOut()} />;
