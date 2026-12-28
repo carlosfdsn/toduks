@@ -10,6 +10,7 @@ import { box, input, primary, num, Duk, card, Del, Chips, Planning, Section } fr
 import Task from './Task.jsx';
 import History from './History.jsx';
 import Settings from './Settings.jsx';
+import Install from './Install.jsx';
 import { loadPrefs, savePrefs, applyAppearance, isDark } from './prefs.js';
 
 const flip=(list,k)=>list.includes(k)?list.filter(x=>x!==k):[...list,k];
@@ -208,6 +209,7 @@ function App({userId,onLogout,storageKey,initial}){
         <button onClick={()=>{play('toggle');setView('ajustes')}} aria-label="Configurações" aria-current={view==='ajustes'?'page':undefined} className={box+' h-11 w-11 grid place-items-center '+(view==='ajustes'?'!border-amb text-amb':'')}><Gear size={18}/></button>
       </div>
     </header>
+    <Install className="mt-3 text-center" />
 
     {unsaved&&<p role="alert" className="mt-3 text-sm text-amb">Sem sincronizar com a nuvem. Os dados estão salvos neste navegador.</p>}
 

@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { motion, MotionConfig } from 'framer-motion';
 import { supabase } from './supabase.js';
 import App from './App.jsx';
+import Install from './Install.jsx';
 import { loadPrefs, applyAppearance } from './prefs.js';
 
 const ERRORS = {
@@ -35,6 +36,7 @@ function Shell({ children }) {
         <div className="w-full max-w-xs space-y-8">
           <img src="/logo.svg" alt="Toduks" className="h-14 mx-auto" />
           {children}
+          <Install className="text-center" />
         </div>
       </main>
     </MotionConfig>
