@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Download, X } from 'lucide-react';
+import { Capacitor } from '@capacitor/core';
 
 let pendingInstall = null;
 let installedByEvent = false;
@@ -17,7 +18,7 @@ window.addEventListener('appinstalled', () => {
   notify();
 });
 
-const isInstalled = () => installedByEvent || window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+const isInstalled = () => Capacitor.isNativePlatform() || installedByEvent || window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
 
 function instructions() {
   const ios = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
