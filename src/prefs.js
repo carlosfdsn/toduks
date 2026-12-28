@@ -17,7 +17,9 @@ export const isDark = (theme) => (theme === 'system' ? matchMedia('(prefers-colo
 
 export function applyAppearance(prefs) {
   const root = document.documentElement;
-  root.classList.toggle('dark', isDark(prefs.theme));
+  const dark = isDark(prefs.theme);
+  root.classList.toggle('dark', dark);
   root.dataset.accent = prefs.accent;
   root.toggleAttribute('data-large', prefs.large);
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#111113' : '#FAF9F5');
 }

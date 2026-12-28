@@ -13,7 +13,13 @@ const ERRORS = {
 };
 
 function useStoredTheme() {
-  useEffect(() => applyAppearance(loadPrefs()), []);
+  useEffect(() => {
+    const media = matchMedia('(prefers-color-scheme: dark)');
+    const update = () => applyAppearance(loadPrefs());
+    update();
+    media.addEventListener('change', update);
+    return () => media.removeEventListener('change', update);
+  }, []);
 }
 
 const field = 'w-full h-12 bg-transparent border border-line rounded-xl px-4 text-fg focus:border-amb focus-visible:!outline-none';
