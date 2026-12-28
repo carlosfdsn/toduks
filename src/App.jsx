@@ -115,7 +115,7 @@ function App({userId,onLogout,storageKey,initial}){
   const [filter,setFilter]=useState('Todas');
   const [item,setItem]=useState('');
   const [price,setPrice]=useState('');
-  const [sortCheapFirst,setSortCheapFirst]=useState(false);
+  const [sortOrder,setSortOrder]=useState('asc');
   const {balance,tasks,rewards,log}=data;
   const [repeat,setRepeat]=useState([]);
   const [today,setToday]=useState(dayKey);
@@ -199,7 +199,7 @@ function App({userId,onLogout,storageKey,initial}){
   const list=tasks.map(t=>({...t,done:isDone(t,today),due:isDue(t,today)}));
   const shown=list.filter(t=>filter==='Todas'||(filter==='Concluídas'?t.done:!t.done&&t.due));
   const open=rewards.filter(r=>!r.redeemed);
-  if(sortCheapFirst)open.sort((a,b)=>a.price-b.price);
+  open.sort((a,b)=>sortOrder==='asc'?a.price-b.price:b.price-a.price);
   const got=rewards.filter(r=>r.redeemed);
 
   return <MotionConfig reducedMotion={prefs.motion?'user':'always'}><div className="max-w-2xl mx-auto px-4">
@@ -271,7 +271,7 @@ function App({userId,onLogout,storageKey,initial}){
       <section className="space-y-4 min-w-0">
         <div className="flex items-center justify-between gap-3">
           <h2 className="font-display text-xl font-bold">{tr("Loja de recompensas")}</h2>
-          <button type="button" aria-pressed={sortCheapFirst} onClick={()=>setSortCheapFirst(v=>!v)} className={box+' px-3 py-2 text-sm shrink-0 '+(sortCheapFirst?'!border-amb text-amb':'')}>{tr("Menor valor primeiro")}</button>
+          <button type="button" aria-pressed={sortOrder==='desc'} onClick={()=>setSortOrder(v=>v==='asc'?'desc':'asc')} className={box+' px-3 py-2 text-sm shrink-0'}>{tr(sortOrder==='asc'?"Menor → maior":"Maior → menor")}</button>
         </div>
         <form onSubmit={addReward} className={box+' flex gap-2 p-1.5 pl-4 focus-within:!border-amb'}>
           <input className={input+' flex-1'} value={item} onChange={e=>setItem(e.target.value)} placeholder={tr("O que você quer?")} aria-label={tr("Item desejado")}/>
