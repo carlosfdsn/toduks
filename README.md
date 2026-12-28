@@ -17,6 +17,7 @@ A gamified to-do app: finishing tasks earns duks, which you spend on rewards you
 - Automatic category detection from keywords, plus custom categories
 
 **Gamification**
+- Priority reward modifiers: low −10%, medium unchanged, high +20%; streak bonus is applied on top.
 - Reward store and duks history
 - Streak map and a +10% bonus from the 7th consecutive day
 

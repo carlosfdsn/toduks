@@ -21,6 +21,7 @@ export const DEFAULT_CATS = {
   pessoal: { label: 'Pessoal', duks: 150, words: 'academia treino correr mercado limpar lavar cozinhar medico dentista casa comprar pagar conta meditar arrumar cachorro farmacia caminhar gym workout run groceries clean wash cook doctor dentist home buy pay bill meditate tidy dog walk' },
 };
 export const PRIORITIES = ['Baixa', 'Média', 'Alta'];
+export const PRIORITY_PERCENT = [90, 100, 120];
 export const STREAK_DAYS = 7;
 export const BONUS = 1.1;
 export const EMPTY = { balance: 0, log: {}, tasks: [], rewards: [], cats: {}, history: [], taskOrder: {}, taskSort: 'auto' };
@@ -33,6 +34,11 @@ export const detect = (text, cats) => {
 };
 export const worth = (ids, cats) => Math.max(0, ...ids.map((k) => cats[k]?.duks ?? 0));
 export const boost = (value, on) => (on ? Math.round(value * BONUS) : value);
+// Apply both percentages to the category base, rounding only the final reward.
+export const taskWorth = (ids, cats, priority = 1, bonus = false) =>
+  Math.round(worth(ids, cats) * (PRIORITY_PERCENT[priority] ?? 100) * (bonus ? Math.round(BONUS * 100) : 100) / 10000);
+// Older completed tasks keep the actual amount credited, not the new rate.
+export const creditedWorth = (task, cats) => task.earned ?? worth(task.cats, cats);
 
 export function streakOf(log, today) {
   let n = 0;
@@ -73,12 +79,12 @@ export function toggleTask(d, id, today) {
   if (isDone(t, today)) {
     const day = t.doneOn;
     if (day) log[day] = Math.max(0, (log[day] || 0) - 1);
-    const amount = t.earned ?? worth(t.cats, cats);
+    const amount = creditedWorth(t, cats);
     return move({ ...d, log, tasks: replace(d.tasks, id, { done: false, doneOn: null, earned: null, bonus: false }) }, -amount, 'Desmarcada: ' + t.title);
   }
   const bonus = bonusActive(log, today);
   log[today] = (log[today] || 0) + 1;
-  const earned = boost(worth(t.cats, cats), bonus);
+  const earned = taskWorth(t.cats, cats, t.priority, bonus);
   return move({ ...d, log, tasks: replace(d.tasks, id, { done: true, doneOn: today, earned, bonus }) }, earned, (bonus ? 'Concluída com bônus: ' : 'Concluída: ') + t.title);
 }
 
@@ -87,9 +93,19 @@ export function setTaskCats(d, id, ids, today) {
   if (!t || !ids.length) return d;
   if (!isDone(t, today)) return { ...d, tasks: replace(d.tasks, id, { cats: ids }) };
   const cats = allCats(d.cats);
-  const before = t.earned ?? worth(t.cats, cats);
-  const earned = boost(worth(ids, cats), t.bonus);
+  const before = creditedWorth(t, cats);
+  const earned = taskWorth(ids, cats, t.priority, t.bonus);
   return move({ ...d, tasks: replace(d.tasks, id, { cats: ids, earned }) }, earned - before, 'Categoria ajustada: ' + t.title);
+}
+
+export function setTaskPriority(d, id, priority, today) {
+  const t = d.tasks.find((x) => x.id === id);
+  if (!t || ![0, 1, 2].includes(priority) || t.priority === priority) return d;
+  if (!isDone(t, today)) return { ...d, tasks: replace(d.tasks, id, { priority }) };
+  const cats = allCats(d.cats);
+  const before = creditedWorth(t, cats);
+  const earned = taskWorth(t.cats, cats, priority, t.bonus);
+  return move({ ...d, tasks: replace(d.tasks, id, { priority, earned }) }, earned - before, 'Prioridade ajustada: ' + t.title);
 }
 
 export function removeCat(d, id) {
@@ -97,7 +113,7 @@ export function removeCat(d, id) {
   const tasks = d.tasks.map((t) => {
     if (!t.cats.includes(id)) return t;
     const left = t.cats.filter((k) => k !== id);
-    const earned = t.done ? t.earned ?? worth(t.cats, allCats(d.cats)) : t.earned;
+    const earned = t.done ? creditedWorth(t, allCats(d.cats)) : t.earned;
     return { ...t, earned, cats: left.length ? left : ['pessoal'] };
   });
   return { ...d, cats, tasks };

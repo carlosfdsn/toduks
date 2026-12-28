@@ -7,7 +7,7 @@ import confetti from 'canvas-confetti';
 import { supabase } from './supabase.js';
 import { useInitialData, useCloudSave } from './cloud.js';
 import { Streak, RepeatPicker } from './Streak.jsx';
-import { dayKey, timeKey, deviceTimezone, isDone, isDue, uid, allCats, detect, worth, boost, bonusActive, toggleTask, setTaskCats, groupTasks, changeSubtask, reorderTask, move } from './data.js';
+import { dayKey, timeKey, deviceTimezone, isDone, isDue, uid, allCats, detect, taskWorth, creditedWorth, bonusActive, toggleTask, setTaskCats, setTaskPriority, groupTasks, changeSubtask, reorderTask, move } from './data.js';
 import { box, input, primary, num, Duk, card, Del, Chips, Planning, Section } from './ui.jsx';
 import Task from './Task.jsx';
 import { useTouchReorder } from './touchReorder.js';
@@ -186,6 +186,7 @@ function App({userId,onLogout,storageKey,initial}){
   })};
   const changeRepeat=(id,value)=>setData(d=>({...d,tasks:d.tasks.map(x=>x.id===id?{...x,done:isDone(x,today),repeat:value,deadlineTime:value.length||x.deadline?x.deadlineTime:''}:x)}));
   const patchTask=(id,p)=>setData(d=>({...d,tasks:d.tasks.map(x=>x.id===id?{...x,...p}:x)}));
+  const changePriority=(id,priority)=>setData(d=>setTaskPriority(d,id,priority,today));
 
   const subAction=(id,action)=>setData(d=>changeSubtask(d,id,action,today));
   const moveTask=(group,source,target,position)=>setData(d=>reorderTask(d,group,source,target,position,today,nowTime));
@@ -329,7 +330,7 @@ function App({userId,onLogout,storageKey,initial}){
           <Section icon={Tag} title={tr("Categorias")}><Chips cats={cats} selected={selected} onToggle={k=>setPicked(flip(selected,k))}/></Section>
           <Section icon={Repeat} title={tr("Repetir")}><RepeatPicker value={repeat} onChange={setRepeat}/></Section>
           <div className="flex items-center justify-between gap-3 border-t border-line pt-4">
-            <p className="text-sm text-mute">{selected.length?<>{tr("Vale")} <span className="font-mono text-amb">+{num(boost(worth(selected,cats),bonus))} <Duk/></span>{selected.length>1&&tr(" (maior categoria)")}</>:tr("Escolha pelo menos uma categoria.")}</p>
+            <p className="text-sm text-mute">{selected.length?<>{tr("Vale")} <span className="font-mono text-amb">+{num(taskWorth(selected,cats,priority,bonus))} <Duk/></span>{selected.length>1&&tr(" (maior categoria)")}</>:tr("Escolha pelo menos uma categoria.")}</p>
             <button type="button" onClick={addTask} disabled={!selected.length} className={primary+' px-4 py-2 text-sm shrink-0'}>{tr("Adicionar")}</button>
           </div>
         </div>}
@@ -348,11 +349,11 @@ function App({userId,onLogout,storageKey,initial}){
           {groupTasks(shown,today,data.taskSort==='manual'?data.taskOrder:{},nowTime).flatMap(([group,items])=>[
             <motion.li layout key={group} initial={{opacity:0}} animate={{opacity:1}} exit={{opacity:0}} className={'px-1 pt-2 text-xs font-semibold uppercase tracking-wide '+(group==='Atrasadas'?'text-amb':'text-mute')}>{tr(group)}</motion.li>,
             ...items.map((t,index)=><Task key={t.id} t={t} cats={cats} today={today} nowTime={nowTime} offline={offline}
-            value={t.done?t.earned??worth(t.cats,cats):boost(worth(t.cats,cats),bonus)}
+            value={t.done?creditedWorth(t,cats):taskWorth(t.cats,cats,t.priority,bonus)}
             open={editing===t.id} onOpen={()=>setEditing(t.id)} onClose={()=>setEditing(null)}
             onToggle={e=>toggle(t.id,e)} onRemove={()=>remove('tasks',t.id)}
             drag={dragProps(group,items,index)} confirmDelete={prefs.confirmDelete} onSubAction={action=>subAction(t.id,action)}
-            onPatch={p=>patchTask(t.id,p)} onCats={k=>changeCat(t.id,k)} onRepeat={v=>changeRepeat(t.id,v)}/>),
+            onPatch={p=>patchTask(t.id,p)} onPriority={p=>changePriority(t.id,p)} onCats={k=>changeCat(t.id,k)} onRepeat={v=>changeRepeat(t.id,v)}/>),
           ])}
           </AnimatePresence>
           {!shown.length&&<li className="text-sm text-mute py-6 text-center">{tr("Nenhuma tarefa neste filtro.")}</li>}

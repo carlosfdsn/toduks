@@ -92,12 +92,12 @@ const EN = {
   'Ordenação das tarefas': 'Task order', 'Ordenar': 'Sort', 'Automática': 'Automatic', 'Manual': 'Manual',
   'Segure ou arraste para mover': 'Hold or drag to move',
   'Vencimento': 'Due date', 'Lembrete por e-mail': 'Email reminder',
-  'Baixa': 'Low', 'Média': 'Medium', 'Alta': 'High',
+  'Baixa': 'Low', 'Média': 'Medium', 'Alta': 'High', 'Normal': 'Normal',
   'Trabalho': 'Work', 'Estudos': 'Studies', 'Pessoal': 'Personal',
   'Âmbar': 'Amber', 'Azul': 'Blue', 'Verde': 'Green', 'Roxo': 'Purple', 'Rosa': 'Pink',
   'Idioma': 'Language', 'Português': 'Portuguese', 'Inglês': 'English',
   'Desmarcada: ': 'Unchecked: ', 'Concluída com bônus: ': 'Completed with bonus: ',
-  'Concluída: ': 'Completed: ', 'Categoria ajustada: ': 'Category adjusted: ', 'Resgate: ': 'Redeemed: ',
+  'Concluída: ': 'Completed: ', 'Categoria ajustada: ': 'Category adjusted: ', 'Prioridade ajustada: ': 'Priority adjusted: ', 'Resgate: ': 'Redeemed: ',
   ' concluída(s)': ' completed',
 };
 
@@ -114,7 +114,7 @@ export const t = (source) => current === 'en' && typeof source === 'string' ? EN
 export const translatedCategory = (key, category) => key === 'trabalho' || key === 'estudos' || key === 'pessoal' ? t(category.label) : category.label;
 export function historyLabel(value) {
   if (current !== 'en') return value;
-  for (const prefix of ['Desmarcada: ', 'Concluída com bônus: ', 'Concluída: ', 'Categoria ajustada: ', 'Resgate: ']) {
+  for (const prefix of ['Desmarcada: ', 'Concluída com bônus: ', 'Concluída: ', 'Categoria ajustada: ', 'Prioridade ajustada: ', 'Resgate: ']) {
     if (value.startsWith(prefix)) return t(prefix) + value.slice(prefix.length);
   }
   return value;

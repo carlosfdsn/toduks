@@ -8,7 +8,7 @@ import { box, field, num, Duk, dateWithTime, card, Del, Chips, Planning, Section
 
 const iconButton = 'p-2 rounded-lg text-mute hover:text-fg hover:bg-line shrink-0';
 
-function TaskModal({ t, cats, today, nowTime, offline, onClose, onPatch, onCats, onRepeat, onSubAction, confirmDelete }) {
+function TaskModal({ t, value, cats, today, nowTime, offline, onClose, onPatch, onPriority, onCats, onRepeat, onSubAction, confirmDelete }) {
   const ref = useRef(null);
   const [editing, setEditing] = useState(false);
   const [title, setTitle] = useState(t.title);
@@ -116,11 +116,12 @@ function TaskModal({ t, cats, today, nowTime, offline, onClose, onPatch, onCats,
 
         {editing && <div className="space-y-5 border-t border-line pt-5">
           <Planning priority={t.priority} deadline={t.deadline} deadlineTime={t.deadlineTime} remind={t.remind} remindTime={t.remindTime} showDeadline={!t.repeat.length}
-            onPriority={(priority) => onPatch({ priority })}
+            onPriority={onPriority}
             onDeadline={(deadline) => onPatch({ deadline, ...(!deadline && { deadlineTime: '' }) })}
             onDeadlineTime={(deadlineTime) => onPatch({ deadlineTime })}
             onRemind={(remind) => onPatch({ remind, remindTimezone: remind ? deviceTimezone() : '', ...(!remind && { remindTime: '' }) })}
             onRemindTime={(remindTime) => onPatch({ remindTime, remindTimezone: deviceTimezone() })} />
+          <p className="text-sm text-mute">{tr("Vale")} <span className="font-mono text-amb">+{num(value)} <Duk /></span></p>
           <Section icon={Tag} title={tr("Categorias")}><Chips cats={cats} selected={t.cats} onToggle={onCats} /></Section>
           <Section icon={Repeat} title={tr("Repetir")}><RepeatPicker value={t.repeat} onChange={onRepeat} /></Section>
         </div>}
@@ -166,7 +167,7 @@ export default function Task({ t, value, today, nowTime, open, onOpen, onClose, 
       </button>
       <span className={'mt-1 shrink-0 font-mono text-sm ' + (t.done ? 'text-mute' : 'text-amb')}>+{num(value)} <Duk /></span>
       <Del name={t.title} onClick={onRemove} />
-      {open && <TaskModal t={t} today={today} nowTime={nowTime} onClose={onClose} {...modal} />}
+      {open && <TaskModal t={t} value={value} today={today} nowTime={nowTime} onClose={onClose} {...modal} />}
     </motion.li>
   );
 }

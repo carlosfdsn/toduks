@@ -1,7 +1,7 @@
 import { t as tr, locale, translatedCategory } from './i18n.js';
 import { motion } from 'framer-motion';
 import { Trash2, Check, Flag, CalendarDays, Bell, X } from 'lucide-react';
-import { dayKey, shift, PRIORITIES } from './data.js';
+import { dayKey, shift, PRIORITIES, PRIORITY_PERCENT } from './data.js';
 
 export const box = 'bg-card border border-line rounded-xl';
 export const input = 'min-w-0 bg-transparent focus-visible:!outline-none text-[15px] placeholder:text-mute';
@@ -84,8 +84,9 @@ export function Planning({ priority, deadline, deadlineTime, remind, remindTime,
         <div className="grid grid-cols-3 gap-1 p-1 rounded-xl border border-line bg-bg" role="radiogroup" aria-label={tr("Prioridade")}>
           {PRIORITIES.map((name, i) => (
             <button type="button" role="radio" aria-checked={priority === i} key={name} onClick={() => onPriority(i)}
-              className={'flex items-center justify-center gap-2 h-9 rounded-lg text-sm ' + (priority === i ? 'bg-card border border-line font-semibold shadow-sm' : 'text-mute hover:text-fg')}>
-              <span aria-hidden="true" className={'w-2 h-2 rounded-full ' + DOTS[i]} />{tr(name)}
+              className={'flex flex-col items-center justify-center gap-0.5 py-1.5 rounded-lg text-sm ' + (priority === i ? 'bg-card border border-line font-semibold shadow-sm' : 'text-mute hover:text-fg')}>
+              <span className="flex items-center gap-1.5"><span aria-hidden="true" className={'w-2 h-2 rounded-full ' + DOTS[i]} />{tr(name)}</span>
+              <span className="text-[11px] font-normal text-mute">{PRIORITY_PERCENT[i] === 100 ? tr("Normal") : (PRIORITY_PERCENT[i] > 100 ? '+' : '') + (PRIORITY_PERCENT[i] - 100) + '%'}</span>
             </button>
           ))}
         </div>

@@ -17,6 +17,7 @@ To-Do gamificado: concluir tarefas rende duks, que viram recompensas escolhidas 
 - Categoria detectada por palavras-chave, além de categorias personalizadas
 
 **Gamificação**
+- Recompensas por prioridade: baixa −10%, média normal, alta +20%; o bônus de sequência é acumulado.
 - Loja de recompensas e histórico de duks
 - Mapa de sequência e bônus de +10% a partir do 7º dia seguido
 
