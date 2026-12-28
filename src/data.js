@@ -82,7 +82,7 @@ const list = (v) => (Array.isArray(v) ? v.filter(isObj) : []);
 export function normalize(d) {
   if (!isObj(d) || !Array.isArray(d.tasks) || !Array.isArray(d.rewards) || !Number.isFinite(d.balance)) return null;
   const custom = Object.fromEntries(Object.entries(isObj(d.cats) ? d.cats : {})
-    .filter(([k, c]) => /^c[a-z0-9]+$/.test(k) && isObj(c) && str(c.label) && Number.isFinite(c.duks) && c.duks >= 1 && c.duks <= 1000)
+    .filter(([k, c]) => /^c[a-z0-9]+$/.test(k) && isObj(c) && str(c.label) && Number.isSafeInteger(c.duks) && c.duks >= 1)
     .map(([k, c]) => [k, { label: c.label, duks: Math.round(c.duks), words: str(c.words) }]));
   const cats = allCats(custom);
   const tasks = list(d.tasks).filter((t) => str(t.id) && str(t.title)).map((t) => {
