@@ -303,7 +303,7 @@ function App({userId,onLogout,storageKey,initial}){
     onToggle={e=>toggle(t.id,e)} onRemove={()=>remove('tasks',t.id)}
     drag={drag} confirmDelete={prefs.confirmDelete} onSubAction={action=>subAction(t.id,action)}
     onPatch={p=>patchTask(t.id,p)} onPriority={p=>changePriority(t.id,p)} onCats={k=>changeCat(t.id,k)} onRepeat={v=>changeRepeat(t.id,v)}/>;
-  const renderProjectTasks=items=><ul className="space-y-2">{groupTasks(items,today,{},nowTime).flatMap(([,ts])=>ts.map(t=>renderTask(t)))}</ul>;
+  const renderProjectTasks=items=>items.length>0&&<ul className={box+" task-list"}>{groupTasks(items,today,{},nowTime).flatMap(([,ts])=>ts.map(t=>renderTask(t)))}</ul>;
   const tabs=[['tarefas','Tarefas',CircleCheck],['projetos','Projetos',FolderKanban],['conquistas','Conquistas',Trophy],['loja','Loja',Store],['historico','Histórico',HistoryIcon]];
   const go=id=>{if(view!==id){play('toggle');setEditing(null);setView(id);window.scrollTo({top:0,behavior:'instant'});}};
   const shopView=view==='loja';
@@ -367,15 +367,17 @@ function App({userId,onLogout,storageKey,initial}){
             className={'px-2.5 py-1.5 rounded-lg '+((data.taskSort||'auto')===mode?'bg-line font-semibold':'text-mute')}>{tr(label)}</button>)}
         </div>
         </div>
-        <ul className="space-y-2">
-          <AnimatePresence initial={false}>
-          {groupTasks(shown,today,data.taskSort==='manual'?data.taskOrder:{},nowTime).flatMap(([group,items])=>[
-            <motion.li layout key={group} initial={{opacity:0}} animate={{opacity:1}} exit={{opacity:0}} className={'px-1 pt-2 text-xs font-semibold uppercase tracking-wide '+(group==='Atrasadas'?'text-amb':'text-mute')}>{tr(group)}</motion.li>,
-            ...items.map((t,index)=>renderTask(t,dragProps(group,items,index))),
-          ])}
-          </AnimatePresence>
-          {!shown.length&&<li className="text-sm text-mute py-6 text-center">{tr("Nenhuma tarefa neste filtro.")}</li>}
-        </ul>
+        <div className="space-y-3">
+          {groupTasks(shown,today,data.taskSort==='manual'?data.taskOrder:{},nowTime).map(([group,items])=>
+            <section key={group} aria-label={tr(group)} className="space-y-1.5">
+              <h3 className={'px-1 text-[11px] font-semibold uppercase tracking-wide '+(group==='Atrasadas'?'text-amb':'text-mute')}>{tr(group)}</h3>
+              <ul className={box+' task-list'}>
+                {items.map((t,index)=>renderTask(t,dragProps(group,items,index)))}
+              </ul>
+            </section>
+          )}
+          {!shown.length&&<p className="text-sm text-mute py-6 text-center">{tr("Nenhuma tarefa neste filtro.")}</p>}
+        </div>
       </section>
       :view==='projetos'?<Projects projects={projects} tasks={list} today={today} selected={activeProject} onSelect={setActiveProject} onSave={saveProject}
         onDelete={id=>setData(d=>removeProject(d,id))} onGoal={saveGoal} onRemoveGoal={(p,g)=>setData(d=>removeGoal(d,p,g))}

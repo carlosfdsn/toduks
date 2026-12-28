@@ -6,7 +6,7 @@ import { motion } from 'framer-motion';
 import { Check, Plus, Pencil, X, AlignLeft, ListChecks, Tag, Repeat, Flag, CalendarDays, Bell, GripVertical, ArrowUp, ArrowDown } from 'lucide-react';
 import { RepeatPicker, repeatLabel } from './Streak.jsx';
 import { isSubDone, uid, PRIORITIES, isLate } from './data.js';
-import { box, field, num, Duk, dateWithTime, card, Del, Chips, Planning, Section, primary, PriorityDot, reminderLabel, ReminderNotice } from './ui.jsx';
+import { field, num, Duk, dateWithTime, card, Del, Chips, Planning, Section, primary, reminderLabel, ReminderNotice } from './ui.jsx';
 
 const iconButton = 'p-2 rounded-lg text-mute hover:text-fg hover:bg-line shrink-0';
 
@@ -140,11 +140,14 @@ export default function Task({ t, value, today, nowTime, open, onOpen, onClose, 
   const project=modal.projects?.find(p=>p.id===t.projectId);
   const repeating = t.repeat?.length > 0;
   const late = isLate(t, today, nowTime);
+  const schedule = repeating ? repeatLabel(t.repeat) + (t.deadlineTime ? ' · ' + t.deadlineTime : '') : t.deadline ? tr(late ? "Atrasada" : "Vence em") + ' ' + dateWithTime(t.deadline, t.deadlineTime) : tr("Sem data");
+  const priorityLabel = tr("Prioridade") + ': ' + tr(PRIORITIES[t.priority]);
   return (
-    <motion.li {...card} data-task-id={t.id} data-task-group={drag.group} data-reorder-enabled={drag.enabled} onDragOver={drag.onOver} onDragLeave={drag.onLeave} onDrop={drag.onDrop}
-      className={box + ' relative flex items-start gap-2 sm:gap-3 px-3 sm:px-4 py-3' + (drag.active ? ' !border-amb' : '')}>
+    <motion.li {...card} initial={{opacity:0}} animate={{opacity:1}} exit={{opacity:0}} data-task-id={t.id} data-task-group={drag.group} data-reorder-enabled={drag.enabled} onDragOver={drag.onOver} onDragLeave={drag.onLeave} onDrop={drag.onDrop}
+      className={'task-row relative flex items-center min-h-[54px] gap-2 sm:gap-2.5 px-2.5 sm:px-3 py-2.5 border-b border-line last:border-b-0 first:rounded-t-xl last:rounded-b-xl hover:bg-bg/50 transition-colors ' + (drag.active ? 'ring-1 ring-inset ring-amb' : '')}>
+      <span role="img" aria-label={priorityLabel} title={priorityLabel} className={'absolute left-0 top-1 bottom-1 w-[2px] rounded-full '+(t.done?'bg-transparent':t.priority===2?'bg-red-500':t.priority===1?'bg-amb/40':'bg-mute/30')}/>
       {drag.position && <span aria-hidden="true" className={'absolute inset-x-0 h-0.5 rounded-full bg-amb pointer-events-none ' + (drag.position === 'before' ? '-top-1' : '-bottom-1')} />}
-      {drag.enabled && <div className="relative shrink-0">
+      {drag.enabled ? <div className="relative shrink-0 task-action">
         <button type="button" data-reorder-surface draggable={!window.matchMedia('(pointer: coarse)').matches} onPointerDown={e=>{e.currentTarget.draggable=e.pointerType!=='touch'}} onDragStart={drag.onStart} onDragEnd={drag.onEnd}
           onClick={() => setMoveMenu((v) => !v)} onKeyDown={(e) => {
             if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
@@ -153,27 +156,26 @@ export default function Task({ t, value, today, nowTime, open, onOpen, onClose, 
             } else if (e.key === 'Escape') setMoveMenu(false);
           }}
           aria-label={tr("Reordenar tarefa") + ': ' + t.title} aria-expanded={moveMenu} title={tr("Segure ou arraste para mover")}
-          className="p-1 rounded text-mute hover:text-fg cursor-grab active:cursor-grabbing select-none"><GripVertical size={18} /></button>
+          className="w-6 h-8 grid place-items-center rounded text-mute hover:text-fg cursor-grab active:cursor-grabbing select-none"><GripVertical size={16} /></button>
         {moveMenu && <div className="absolute z-20 top-full left-0 flex gap-1 rounded-lg border border-line bg-card p-1 shadow-lg">
           <button type="button" disabled={!drag.canUp} className={iconButton + ' disabled:opacity-30'} aria-label={tr("Mover para cima")} onClick={() => { drag.move(-1); setMoveMenu(false); }}><ArrowUp size={16} /></button>
           <button type="button" disabled={!drag.canDown} className={iconButton + ' disabled:opacity-30'} aria-label={tr("Mover para baixo")} onClick={() => { drag.move(1); setMoveMenu(false); }}><ArrowDown size={16} /></button>
         </div>}
-      </div>}
-      <button role="checkbox" aria-checked={t.done} aria-label={t.title} onClick={onToggle} disabled={!t.due} className={'self-center disabled:opacity-30 disabled:cursor-not-allowed w-6 h-6 shrink-0 rounded-md border grid place-items-center ' + (t.done ? 'bg-amb border-amb text-[#111113]' : 'border-mute')}>
-        {t.done && <motion.span initial={{ scale: 0, rotate: -90 }} animate={{ scale: 1, rotate: 0 }}><Check size={16} /></motion.span>}
+      </div> : drag.group ? <span aria-hidden="true" className="w-6 shrink-0" /> : null}
+      <button type="button" role="checkbox" aria-checked={t.done} aria-label={t.title} onClick={onToggle} disabled={!t.due} className={'self-center disabled:opacity-30 disabled:cursor-not-allowed w-[22px] h-[22px] shrink-0 rounded-md border grid place-items-center transition-colors ' + (t.done ? 'bg-emerald-500 border-emerald-500 text-[#082c1a]' : 'border-mute/50 hover:border-mute')}>
+        {t.done && <motion.span initial={{ scale: 0 }} animate={{ scale: 1 }}><Check size={15} strokeWidth={2.5} /></motion.span>}
       </button>
-      <button type="button" data-reorder-surface onClick={onOpen} aria-haspopup="dialog" className="flex-1 min-w-0 self-stretch text-left select-none">
-        <span className="flex items-center gap-2 min-w-0"><PriorityDot priority={t.priority} /><span className={'min-w-0 break-words ' + (t.done ? 'line-through text-mute' : '')}>{t.title}</span></span>
-        {project&&<span className="flex items-center gap-1 mt-1 text-xs text-mute"><ProjectDot color={project.color}/>{project.title}</span>}
-        {t.desc && <span className="block mt-1 text-xs leading-relaxed text-mute whitespace-pre-wrap break-words [overflow-wrap:anywhere]">{t.desc}</span>}
-        <span className={'flex items-center gap-1 mt-1 text-xs ' + (late ? 'text-amb' : 'text-mute')}>
-          {repeating ? <Repeat size={13} className="shrink-0" /> : <CalendarDays size={13} className="shrink-0" />}
-          <span>{repeating ? `${tr("Repete")}: ${repeatLabel(t.repeat)}${t.deadlineTime ? ' · ' + t.deadlineTime : ''}` : t.deadline ? `${tr(late ? "Atrasada" : "Vence em")}: ${dateWithTime(t.deadline, t.deadlineTime)}` : tr("Sem data")}</span>
+      <button type="button" data-reorder-surface onClick={onOpen} aria-haspopup="dialog" className="flex-1 min-w-0 self-stretch flex flex-col justify-center text-left select-none">
+        <span className="flex flex-wrap items-baseline gap-x-3 gap-y-0.5 min-w-0">
+          <span className={'min-w-0 break-words [overflow-wrap:anywhere] text-[15px] font-semibold leading-snug ' + (t.done ? 'line-through text-mute' : '')}>{t.title}</span>
+          <span className={'text-xs leading-snug '+(late?'text-amb':'text-mute')}>{schedule}</span>
+          {reminderMode(t) !== 'none' && <span className="inline-flex items-center gap-1 text-xs text-mute" title={tr("Lembrete")}><Bell size={12} className="shrink-0"/><span className="sr-only">{tr("Lembrete")}:</span>{reminderLabel(t)}</span>}
+          {project&&<span className="inline-flex items-center gap-1 text-xs text-mute min-w-0 break-words [overflow-wrap:anywhere]"><ProjectDot color={project.color}/>{project.title}</span>}
         </span>
-        {reminderMode(t) !== 'none' && <span className="flex items-center gap-1 mt-1 text-xs text-mute"><Bell size={13} className="shrink-0" />{reminderLabel(t)}</span>}
+        {t.desc && <span className="block mt-1 text-xs leading-relaxed text-mute whitespace-pre-wrap break-words [overflow-wrap:anywhere] min-w-0 max-w-full">{t.desc}</span>}
       </button>
-      <span className={'mt-1 shrink-0 font-mono text-sm ' + (t.done ? 'text-mute' : 'text-amb')}>+{num(value)} <Duk /></span>
-      <Del name={t.title} onClick={onRemove} />
+      <span className="shrink-0 font-mono text-sm font-semibold tabular-nums text-amb flex items-center gap-1">+{num(value)}<Duk className="w-3.5 h-3.5" /></span>
+      <div className="task-action shrink-0"><Del name={t.title} onClick={onRemove}/></div>
       {open && <TaskModal t={t} value={value} today={today} nowTime={nowTime} onClose={onClose} {...modal} />}
     </motion.li>
   );

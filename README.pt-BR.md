@@ -128,6 +128,8 @@ Você continua decidindo se e quando adquirir a recompensa no mundo real.
 - Reordenar manualmente dentro de cada grupo de datas, arrastando com o mouse, segurando por 600 ms em telas sensíveis ao toque ou usando os controles de teclado/botões. A reordenação manual não altera prazos nem prioridades.
 - Criar categorias personalizadas ou utilizar sugestões por palavras-chave.
 
+- Listas compactas com divisórias discretas, caixas de conclusão centralizadas, prazos na mesma linha, marcadores de prioridade e descrições visíveis. Ações aparecem ao passar o mouse ou focar pelo teclado no desktop e permanecem acessíveis no celular.
+
 ### Calendário, projetos e tarefas rápidas
 
 - Calendário compacto mensal/semanal com agenda e progresso diário, pontos de prioridade, prazos de tarefas, recorrências, projetos e objetivos. No desktop, fica na parte inferior da coluna esquerda; pode ser minimizado ou ampliado. No celular, abra a visão ampliada pelo cabeçalho.

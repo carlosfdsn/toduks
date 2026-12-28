@@ -23,3 +23,9 @@ body{background:var(--bg);color:var(--fg);min-height:100vh;min-height:100dvh}
 :root[data-large]{font-size:112.5%}
 
 ::view-transition-old(root),::view-transition-new(root){animation:none;mix-blend-mode:normal}
+
+/* Keep the task list quiet on desktop, without hiding controls from touch or keyboard. */
+@media (hover:hover) and (pointer:fine) {
+  .task-row .task-action {opacity:0;transition:opacity .15s ease}
+  .task-row:hover .task-action,.task-row:focus-within .task-action,.task-row:has([aria-expanded="true"]) .task-action {opacity:1}
+}

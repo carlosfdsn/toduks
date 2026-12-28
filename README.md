@@ -128,6 +128,8 @@ You still decide whether and when to obtain the real-world reward.
 - Reorder manually within each date group using drag-and-drop, a 600 ms long press on touch screens, or keyboard/button controls. Manual reordering does not change deadlines or priority.
 - Create custom categories or use keyword-based suggestions.
 
+- Compact task lists with discreet separators, centered checkboxes, inline deadlines, priority accents and visible descriptions. Actions appear on hover or keyboard focus on desktop and remain available on touch devices.
+
 ### Calendar, projects and quick tasks
 
 - Compact monthly/weekly calendar with daily agenda, progress, priority dots, task deadlines, recurring tasks, project and goal deadlines. On desktop it sits at the bottom of the left column and can be minimized or maximized. On mobile, open the expanded calendar from the header.
