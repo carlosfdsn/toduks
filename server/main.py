@@ -9,7 +9,7 @@ from fastapi import Depends, FastAPI, Header, HTTPException
 from fastapi.middleware.trustedhost import TrustedHostMiddleware
 from pydantic import BaseModel, Field
 
-DB = Path(__file__).with_name("reminders.json")
+DB = Path(os.getenv("DB_PATH") or Path(__file__).with_name("reminders.json"))
 LOCK = threading.Lock()
 
 

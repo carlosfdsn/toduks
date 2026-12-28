@@ -1,33 +1,45 @@
 # Toduks
 
-To-Do gamificado: concluir tarefas rende duks, que viram recompensas (R$ 1,00 = 1.000 duks).
+**English** | [Português](README.pt-BR.md)
 
-## Rodar (Node 20+)
+A gamified to-do app: finishing tasks earns duks, which you spend on rewards (R$ 1.00 = 1,000 duks).
+
+## Features
+- Tasks with categories, recurrence and a daily streak
+- Reward store
+- Login and password recovery with Supabase
+- Cloud sync, with a local copy in the browser
+- E-mail reminders with FastAPI
+- Light and dark themes, sounds and animations
+
+## Setup (Supabase)
+1. Copy `.env.example` to `.env.local` and fill in the URL and publishable key (the project's Connect button).
+2. Copy `server/.env.example` to `server/.env` and fill in the SMTP and Supabase values.
+3. In the SQL Editor, run `supabase.sql` once.
+4. In Authentication > URL Configuration, set `http://localhost:5173` as the Site URL.
+
+## Run with Docker
+    docker compose --env-file .env.local up --build -d
+
+Open http://localhost:5173. Stop with `docker compose --env-file .env.local down`.
+
+The default time zone is `America/Sao_Paulo`. To change it, add `TZ=Your/Zone` to `.env.local`.
+
+## Run without Docker
+Requires Node 20+, Python 3.11+ and [uv](https://docs.astral.sh/uv/).
+
     npm install
-    npm run dev      # http://localhost:5173
-    npm run build    # gera dist/
+    npm run dev
 
-Animações: framer-motion e canvas-confetti.
+In another terminal:
 
-## Onde mexer (src/App.jsx)
-- `CATS`: categorias, valores e palavras-chave
-- `SEED`: dados de exemplo
-- `fetchPrice`: integração futura com a API Python (o botão de adicionar ainda exige preço)
-
-Dados no Supabase, com cópia no localStorage.
-
-## Dados na nuvem
-No painel do Supabase, abra o SQL Editor e rode `supabase.sql` uma vez.
-
-## Lembretes por e-mail
     cd server
-    cp .env.example .env   # preencha
     uv run --env-file .env uvicorn main:app
 
-Deixe rodando junto com `npm run dev`. Os e-mails só saem com o servidor ligado; atrasados são enviados quando ele voltar.
+## E-mail reminders
+Reminders are sent to the logged-in account's e-mail. `SMTP_USER` is only the sender. E-mails go out only while the server is running.
 
-## Login (Supabase)
-    cp .env.example .env.local   # URL e chave publishable (botão Connect do projeto)
-No painel, em Authentication > URL Configuration, use http://localhost:5173 como Site URL.
-
-O lembrete vai para o e-mail da conta logada. `SMTP_USER` é só o remetente.
+## Where to edit
+In `src/App.jsx`:
+- `CATS`: categories, values and keywords
+- `fetchPrice`: placeholder for a future price API
