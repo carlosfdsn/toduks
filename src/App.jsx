@@ -1,12 +1,12 @@
 import { useState, useEffect, useRef } from 'react';
-import { Sun, Moon, Plus, Check, Coins, Volume2, VolumeX, LogOut } from 'lucide-react';
+import { Tag, Repeat, Sun, Moon, Plus, Check, Coins, Volume2, VolumeX, LogOut } from 'lucide-react';
 import { motion, AnimatePresence, MotionConfig, animate, useReducedMotion } from 'framer-motion';
 import confetti from 'canvas-confetti';
 import { supabase } from './supabase.js';
 import { useInitialData, useCloudSave } from './cloud.js';
 import { Streak, RepeatPicker } from './Streak.jsx';
 import { dayKey, isDone, isDue, uid, allCats, detect, worth, boost, bonusActive, toggleTask, setTaskCats, sortTasks, move } from './data.js';
-import { box, input, primary, num, card, Del, Chips, Planning } from './ui.jsx';
+import { box, input, primary, num, card, Del, Chips, Planning, Section } from './ui.jsx';
 import Task from './Task.jsx';
 import History from './History.jsx';
 import Settings from './Settings.jsx';
@@ -228,11 +228,14 @@ function App({userId,onLogout,storageKey,initial}){
           <input className={input+' flex-1'} value={title} onChange={e=>{setTitle(e.target.value);if(!e.target.value)setPicked(null)}} placeholder="O que precisa ser feito?" aria-label="Nova tarefa"/>
           <button disabled={!selected.length||!title.trim()} aria-label="Adicionar tarefa" className={primary+' p-2'}><Plus size={20}/></button>
         </form>
-        {title.trim()&&<div className="space-y-2">
-          <RepeatPicker value={repeat} onChange={setRepeat}/>
+        {title.trim()&&<div className={box+' p-4 space-y-5'}>
           <Planning priority={priority} deadline={deadline} showDeadline={!repeat.length} onPriority={setPriority} onDeadline={setDeadline}/>
-          <Chips cats={cats} selected={selected} onToggle={k=>setPicked(flip(selected,k))}/>
-          <p className="text-sm text-mute">{selected.length?<>Vale <span className="font-mono text-amb">+{num(boost(worth(selected,cats),bonus))} duks</span>{selected.length>1&&' (maior categoria)'}</>:'Escolha pelo menos uma categoria.'}</p>
+          <Section icon={Tag} title="Categorias"><Chips cats={cats} selected={selected} onToggle={k=>setPicked(flip(selected,k))}/></Section>
+          <Section icon={Repeat} title="Repetir"><RepeatPicker value={repeat} onChange={setRepeat}/></Section>
+          <div className="flex items-center justify-between gap-3 border-t border-line pt-4">
+            <p className="text-sm text-mute">{selected.length?<>Vale <span className="font-mono text-amb">+{num(boost(worth(selected,cats),bonus))} duks</span>{selected.length>1&&' (maior categoria)'}</>:'Escolha pelo menos uma categoria.'}</p>
+            <button type="button" onClick={addTask} disabled={!selected.length} className={primary+' px-4 py-2 text-sm shrink-0'}>Adicionar</button>
+          </div>
         </div>}
         {bonus&&<p className="text-sm text-amb">Bônus de sequência ativo: +10% duks</p>}
         <div className="flex gap-1 text-sm">

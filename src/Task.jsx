@@ -1,9 +1,9 @@
 import { useState, useEffect, useRef } from 'react';
 import { motion } from 'framer-motion';
-import { Check, Plus, Pencil, X } from 'lucide-react';
+import { Check, Plus, Pencil, X, AlignLeft, ListChecks, Tag, Repeat, Flag, CalendarDays, Bell } from 'lucide-react';
 import { RepeatPicker, repeatLabel } from './Streak.jsx';
 import { isSubDone, uid, PRIORITIES } from './data.js';
-import { box, field, num, brDate, card, Del, Chips, Planning, primary } from './ui.jsx';
+import { box, field, num, brDate, card, Del, Chips, Planning, Section, primary } from './ui.jsx';
 
 const iconButton = 'p-2 rounded-lg text-mute hover:text-fg hover:bg-line shrink-0';
 
@@ -31,64 +31,69 @@ function TaskModal({ t, cats, today, offline, onClose, onPatch, onCats, onRepeat
     onPatch({ subs: [...subs, { id: uid(), title: sub.trim(), doneOn: null }] });
     setSub('');
   };
-  const tags = [
-    ...t.cats.map((k) => cats[k]?.label),
-    'Prioridade ' + PRIORITIES[t.priority].toLowerCase(),
-    t.repeat.length > 0 && repeatLabel(t.repeat),
-    !t.repeat.length && t.deadline && (late ? 'Atrasada: ' : 'Vence em ') + brDate(t.deadline),
-    t.remind && `Lembrete ${t.repeat.length ? 'a partir de' : 'em'} ${brDate(t.remind)}`,
+  const info = [
+    { icon: Tag, label: 'Categoria', value: t.cats.map((k) => cats[k]?.label).join(', ') },
+    { icon: Flag, label: 'Prioridade', value: PRIORITIES[t.priority] },
+    t.repeat.length > 0 && { icon: Repeat, label: 'Repete', value: repeatLabel(t.repeat) },
+    !t.repeat.length && t.deadline && { icon: CalendarDays, label: late ? 'Atrasada' : 'Vence em', value: brDate(t.deadline), alert: late },
+    t.remind && { icon: Bell, label: t.repeat.length ? 'Lembrete a partir de' : 'Lembrete em', value: brDate(t.remind) },
   ].filter(Boolean);
 
   return (
     <dialog ref={ref} onClose={onClose} onClick={(e) => e.target === ref.current && ref.current.close()} aria-label={t.title}
-      className="m-auto w-[calc(100%-2rem)] max-w-lg max-h-[85vh] overflow-y-auto rounded-2xl border border-line bg-card text-fg p-0 backdrop:bg-black/60">
-      <div className="p-5 space-y-4">
-        <div className="flex items-start gap-2">
-          {editing
-            ? <input value={title} onChange={(e) => rename(e.target.value)} maxLength={300} aria-label="Título" autoFocus className={field + ' flex-1 min-w-0 font-display text-xl font-bold'} />
-            : <h3 className="flex-1 min-w-0 font-display text-xl font-bold break-words">{t.title}</h3>}
-          <button type="button" onClick={toggleEditing} aria-label={editing ? 'Concluir edição' : 'Editar'} aria-pressed={editing} className={iconButton}>
-            {editing ? <Check size={18} /> : <Pencil size={18} />}
-          </button>
-          <button type="button" onClick={() => ref.current.close()} aria-label="Fechar" className={iconButton}><X size={18} /></button>
-        </div>
+      className="m-auto w-[calc(100%-2rem)] max-w-lg max-h-[85vh] overflow-y-auto rounded-2xl border border-line bg-card text-fg p-0 shadow-2xl backdrop:bg-black/60 backdrop:backdrop-blur-sm">
+      <header className="sticky top-0 z-10 flex items-center gap-2 px-5 py-4 border-b border-line bg-card">
+        {editing
+          ? <input value={title} onChange={(e) => rename(e.target.value)} maxLength={300} aria-label="Título" autoFocus className={field + ' flex-1 min-w-0 font-display text-xl font-bold'} />
+          : <h3 className="flex-1 min-w-0 font-display text-xl font-bold break-words">{t.title}</h3>}
+        <button type="button" onClick={toggleEditing} aria-label={editing ? 'Concluir edição' : 'Editar'} aria-pressed={editing} className={iconButton + (editing ? ' !bg-amb !text-[#111113]' : '')}>
+          {editing ? <Check size={18} /> : <Pencil size={18} />}
+        </button>
+        <button type="button" onClick={() => ref.current.close()} aria-label="Fechar" className={iconButton}><X size={18} /></button>
+      </header>
 
-        {!editing && <div className="flex flex-wrap gap-1.5">
-          {tags.map((tag) => <span key={tag} className={'text-xs rounded-full border border-line px-2.5 py-1 ' + (tag.startsWith('Atrasada') ? 'text-amb font-semibold' : 'text-mute')}>{tag}</span>)}
-        </div>}
+      <div className="p-5 space-y-5">
+        {!editing && <dl className="grid grid-cols-2 gap-2">
+          {info.map(({ icon: Icon, label, value, alert }) => (
+            <div key={label} className="rounded-xl border border-line bg-bg p-3">
+              <dt className={'flex items-center gap-1.5 text-xs ' + (alert ? 'text-amb font-semibold' : 'text-mute')}><Icon size={13} />{label}</dt>
+              <dd className="mt-1 text-sm font-medium break-words">{value}</dd>
+            </div>
+          ))}
+        </dl>}
         {!editing && t.remind && offline && <p className="text-xs text-amb">Servidor de e-mail desligado</p>}
 
-        {editing
-          ? <textarea value={t.desc} onChange={(e) => onPatch({ desc: e.target.value })} maxLength={2000} rows={6} placeholder="Descrição" aria-label="Descrição" className="w-full bg-bg border border-line rounded-lg p-3 text-sm" />
-          : <p className={'whitespace-pre-wrap break-words text-sm ' + (t.desc ? '' : 'text-mute')}>{t.desc || 'Sem descrição.'}</p>}
+        <Section icon={AlignLeft} title="Descrição">
+          {editing
+            ? <textarea value={t.desc} onChange={(e) => onPatch({ desc: e.target.value })} maxLength={2000} rows={4} placeholder="Escreva os detalhes da tarefa" aria-label="Descrição" className="w-full bg-bg border border-line rounded-xl p-3 text-sm focus:border-amb" />
+            : <p className={'whitespace-pre-wrap break-words text-sm ' + (t.desc ? '' : 'text-mute')}>{t.desc || 'Sem descrição.'}</p>}
+        </Section>
 
-        {(editing || subs.length > 0) && <div className="space-y-2">
-          <p className="text-sm font-semibold">Subtarefas {subs.length > 0 && <span className="font-mono text-mute">{finished}/{subs.length}</span>}</p>
+        {(editing || subs.length > 0) && <Section icon={ListChecks} title="Subtarefas" extra={subs.length > 0 && `${finished}/${subs.length}`}>
+          {subs.length > 0 && <div className="h-1.5 rounded-full bg-line overflow-hidden"><div className="h-full bg-amb transition-all" style={{ width: (finished / subs.length) * 100 + '%' }} /></div>}
           <ul className="space-y-1">
             {subs.map((s) => {
               const done = isSubDone(t, s, today);
               return (
-                <li key={s.id} className="flex items-center gap-2 text-sm">
-                  <input type="checkbox" checked={done} aria-label={s.title} onChange={() => onPatch({ subs: subs.map((x) => (x.id === s.id ? { ...x, doneOn: done ? null : today } : x)) })} className="accent-amb" />
-                  <span className={'flex-1 break-words ' + (done ? 'line-through text-mute' : '')}>{s.title}</span>
+                <li key={s.id} className="flex items-center gap-3 rounded-lg border border-line bg-bg px-3 py-1.5 text-sm">
+                  <input type="checkbox" checked={done} aria-label={s.title} onChange={() => onPatch({ subs: subs.map((x) => (x.id === s.id ? { ...x, doneOn: done ? null : today } : x)) })} className="accent-amb w-4 h-4" />
+                  <span className={'flex-1 break-words py-1 ' + (done ? 'line-through text-mute' : '')}>{s.title}</span>
                   {editing && <Del name={s.title} onClick={() => onPatch({ subs: subs.filter((x) => x.id !== s.id) })} />}
                 </li>
               );
             })}
           </ul>
           {editing && <form onSubmit={addSub} className="flex gap-2">
-            <input value={sub} onChange={(e) => setSub(e.target.value)} maxLength={300} placeholder="Nova subtarefa" aria-label="Nova subtarefa" className={field + ' flex-1 min-w-0 text-sm'} />
-            <button disabled={!sub.trim()} aria-label="Adicionar subtarefa" className={primary + ' p-1.5'}><Plus size={16} /></button>
+            <input value={sub} onChange={(e) => setSub(e.target.value)} maxLength={300} placeholder="Nova subtarefa" aria-label="Nova subtarefa" className="flex-1 min-w-0 h-10 bg-bg border border-line rounded-xl px-3 text-sm focus:border-amb" />
+            <button disabled={!sub.trim()} aria-label="Adicionar subtarefa" className={primary + ' w-10 grid place-items-center'}><Plus size={16} /></button>
           </form>}
-        </div>}
+        </Section>}
 
-        {editing && <div className="space-y-3 border-t border-line pt-4">
-          <Planning priority={t.priority} deadline={t.deadline} showDeadline={!t.repeat.length} onPriority={(priority) => onPatch({ priority })} onDeadline={(deadline) => onPatch({ deadline })} />
-          <label className="flex flex-wrap items-center gap-2 text-xs text-mute">Lembrar por e-mail em
-            <input type="date" min={today} value={t.remind} onChange={(e) => onPatch({ remind: e.target.value })} className={field} />
-          </label>
-          <Chips cats={cats} selected={t.cats} onToggle={onCats} />
-          <RepeatPicker value={t.repeat} onChange={onRepeat} />
+        {editing && <div className="space-y-5 border-t border-line pt-5">
+          <Planning priority={t.priority} deadline={t.deadline} remind={t.remind} showDeadline={!t.repeat.length}
+            onPriority={(priority) => onPatch({ priority })} onDeadline={(deadline) => onPatch({ deadline })} onRemind={(remind) => onPatch({ remind })} />
+          <Section icon={Tag} title="Categorias"><Chips cats={cats} selected={t.cats} onToggle={onCats} /></Section>
+          <Section icon={Repeat} title="Repetir"><RepeatPicker value={t.repeat} onChange={onRepeat} /></Section>
         </div>}
       </div>
     </dialog>

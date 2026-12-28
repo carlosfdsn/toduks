@@ -1,5 +1,6 @@
 import { motion } from 'framer-motion';
-import { Trash2, Check } from 'lucide-react';
+import { Trash2, Check, Flag, CalendarDays, Bell, X } from 'lucide-react';
+import { dayKey, shift, PRIORITIES } from './data.js';
 
 export const box = 'bg-card border border-line rounded-xl';
 export const input = 'min-w-0 bg-transparent focus-visible:!outline-none text-[15px] placeholder:text-mute';
@@ -26,17 +27,55 @@ export function Chips({ cats, selected, onToggle }) {
   );
 }
 
-export function Planning({ priority, deadline, showDeadline, onPriority, onDeadline }) {
+export function Section({ icon: Icon, title, extra, children }) {
   return (
-    <div className="flex flex-wrap items-center gap-3 text-xs text-mute">
-      <label className="flex items-center gap-2">Prioridade
-        <select value={priority} onChange={(e) => onPriority(Number(e.target.value))} className={field}>
-          {['Baixa', 'Média', 'Alta'].map((p, i) => <option key={p} value={i}>{p}</option>)}
-        </select>
-      </label>
-      {showDeadline && <label className="flex items-center gap-2">Vence em
-        <input type="date" value={deadline} onChange={(e) => onDeadline(e.target.value)} className={field} />
-      </label>}
+    <section className="space-y-2">
+      <h4 className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-mute">
+        {Icon && <Icon size={14} />}{title}
+        {extra && <span className="ml-auto font-mono normal-case">{extra}</span>}
+      </h4>
+      {children}
+    </section>
+  );
+}
+
+const quick = 'px-2.5 py-1 rounded-full border border-line text-xs text-mute hover:text-fg hover:border-amb';
+
+function DateField({ icon, title, value, min, onChange }) {
+  const today = dayKey();
+  const openPicker = (e) => { try { e.target.showPicker(); } catch {} };
+  return (
+    <Section icon={icon} title={title}>
+      <input type="date" aria-label={title} min={min} value={value} onClick={openPicker} onChange={(e) => onChange(e.target.value)}
+        className={'w-full h-11 bg-bg border rounded-xl px-3 text-sm cursor-pointer focus:border-amb ' + (value ? 'border-amb text-fg' : 'border-line text-mute')} />
+      <div className="flex gap-1.5">
+        <button type="button" onClick={() => onChange(today)} className={quick}>Hoje</button>
+        <button type="button" onClick={() => onChange(shift(today, 1))} className={quick}>Amanhã</button>
+        {value && <button type="button" onClick={() => onChange('')} aria-label={'Limpar: ' + title} className={quick + ' ml-auto flex items-center gap-1'}><X size={12} />Limpar</button>}
+      </div>
+    </Section>
+  );
+}
+
+const DOTS = ['bg-mute', 'bg-amb', 'bg-red-500'];
+
+export function Planning({ priority, deadline, remind, showDeadline, onPriority, onDeadline, onRemind }) {
+  return (
+    <div className="space-y-4">
+      <Section icon={Flag} title="Prioridade">
+        <div className="grid grid-cols-3 gap-1 p-1 rounded-xl border border-line bg-bg" role="radiogroup" aria-label="Prioridade">
+          {PRIORITIES.map((name, i) => (
+            <button type="button" role="radio" aria-checked={priority === i} key={name} onClick={() => onPriority(i)}
+              className={'flex items-center justify-center gap-2 h-9 rounded-lg text-sm ' + (priority === i ? 'bg-card border border-line font-semibold shadow-sm' : 'text-mute hover:text-fg')}>
+              <span className={'w-2 h-2 rounded-full ' + DOTS[i]} />{name}
+            </button>
+          ))}
+        </div>
+      </Section>
+      <div className="grid gap-4 sm:grid-cols-2">
+        {showDeadline && <DateField icon={CalendarDays} title="Vencimento" value={deadline} onChange={onDeadline} />}
+        {onRemind && <DateField icon={Bell} title="Lembrete por e-mail" value={remind} min={dayKey()} onChange={onRemind} />}
+      </div>
     </div>
   );
 }

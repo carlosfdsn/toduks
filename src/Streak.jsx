@@ -4,15 +4,16 @@ const DAYS = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
 export const repeatLabel = (r) => (r.length === 7 ? 'Todo dia' : r.map((d) => DAYS[d]).join(', '));
 
 export function RepeatPicker({ value, onChange }) {
-  const chip = (on) => 'px-2.5 py-1 rounded-full border text-xs ' + (on ? 'border-amb bg-amb text-[#111113] font-semibold' : 'border-line text-mute');
+  const chip = (on) => 'h-9 rounded-lg border text-xs ' + (on ? 'border-amb bg-amb text-[#111113] font-semibold' : 'border-line bg-bg text-mute hover:text-fg');
   return (
-    <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Repetir">
-      <span className="text-xs text-mute">Repetir:</span>
-      <button type="button" aria-pressed={value.length === 7} onClick={() => onChange(value.length === 7 ? [] : [0, 1, 2, 3, 4, 5, 6])} className={chip(value.length === 7)}>Todo dia</button>
-      {DAYS.map((name, i) => (
-        <button type="button" key={name} aria-pressed={value.includes(i)} className={chip(value.includes(i))}
-          onClick={() => onChange(value.includes(i) ? value.filter((d) => d !== i) : [...value, i].sort())}>{name}</button>
-      ))}
+    <div className="space-y-1.5" role="group" aria-label="Repetir">
+      <div className="grid grid-cols-7 gap-1">
+        {DAYS.map((name, i) => (
+          <button type="button" key={name} aria-pressed={value.includes(i)} className={chip(value.includes(i))}
+            onClick={() => onChange(value.includes(i) ? value.filter((d) => d !== i) : [...value, i].sort())}>{name}</button>
+        ))}
+      </div>
+      <button type="button" aria-pressed={value.length === 7} onClick={() => onChange(value.length === 7 ? [] : [0, 1, 2, 3, 4, 5, 6])} className={chip(value.length === 7) + ' w-full'}>Todo dia</button>
     </div>
   );
 }
