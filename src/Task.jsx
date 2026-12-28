@@ -145,7 +145,7 @@ export default function Task({ t, value, today, nowTime, open, onOpen, onClose, 
   return (
     <motion.li {...card} initial={{opacity:0}} animate={{opacity:1}} exit={{opacity:0}} data-task-id={t.id} data-task-group={drag.group} data-reorder-enabled={drag.enabled} onDragOver={drag.onOver} onDragLeave={drag.onLeave} onDrop={drag.onDrop}
       className={'task-row relative flex items-center min-h-[54px] gap-2 sm:gap-2.5 px-2.5 sm:px-3 py-2.5 border-b border-line last:border-b-0 first:rounded-t-xl last:rounded-b-xl hover:bg-bg/50 transition-colors ' + (drag.active ? 'ring-1 ring-inset ring-amb' : '')}>
-      <span role="img" aria-label={priorityLabel} title={priorityLabel} className={'absolute left-0 top-1 bottom-1 w-[2px] rounded-full '+(t.done?'bg-transparent':t.priority===2?'bg-red-500':t.priority===1?'bg-amb/40':'bg-mute/30')}/>
+      <span role="img" aria-label={priorityLabel} title={priorityLabel} className={'absolute left-0 top-1 bottom-1 w-[2px] rounded-full '+(t.done?'bg-transparent':t.priority===2?'bg-red-500':t.priority===1?'bg-amber-500/80 dark:bg-amber-400/80':'bg-mute/30')}/>
       {drag.position && <span aria-hidden="true" className={'absolute inset-x-0 h-0.5 rounded-full bg-amb pointer-events-none ' + (drag.position === 'before' ? '-top-1' : '-bottom-1')} />}
       {drag.enabled ? <div className="relative shrink-0 task-action">
         <button type="button" data-reorder-surface draggable={!window.matchMedia('(pointer: coarse)').matches} onPointerDown={e=>{e.currentTarget.draggable=e.pointerType!=='touch'}} onDragStart={drag.onStart} onDragEnd={drag.onEnd}
