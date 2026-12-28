@@ -76,7 +76,7 @@ function Categories({ data, setData }) {
   const [duks, setDuks] = useState('');
   const [words, setWords] = useState('');
   const value = Number(duks);
-  const ok = label.trim() && Number.isInteger(value) && value >= 1 && value <= 1000;
+  const ok = label.trim() && Number.isSafeInteger(value) && value >= 1;
 
   const add = (e) => {
     e.preventDefault();
@@ -101,7 +101,7 @@ function Categories({ data, setData }) {
         <form onSubmit={add} className="space-y-2">
           <div className="grid grid-cols-[1fr_6rem] gap-2">
             <input value={label} onChange={(e) => setLabel(e.target.value)} maxLength={30} placeholder={tr("Nome")} aria-label={tr("Nome da categoria")} className={textField} />
-            <input type="number" min={1} max={1000} value={duks} onChange={(e) => setDuks(e.target.value)} placeholder="Duks" aria-label={tr("Valor em duks")} className={textField} />
+            <input type="number" min={1} step={1} value={duks} onChange={(e) => setDuks(e.target.value)} placeholder="Duks" aria-label={tr("Valor em duks")} className={textField} />
           </div>
           <input value={words} onChange={(e) => setWords(e.target.value)} maxLength={300} placeholder={tr("Palavras-chave separadas por espaço")} aria-label={tr("Palavras-chave")} className={textField} />
           <button disabled={!ok} className={primary + ' px-4 py-2 text-sm'}>{tr("Criar categoria")}</button>
