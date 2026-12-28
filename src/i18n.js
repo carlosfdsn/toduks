@@ -13,7 +13,7 @@ const EN = {
   'Atrasadas': 'Overdue', 'Hoje': 'Today', 'Esta semana': 'This week', 'Próxima semana': 'Next week',
   'Este mês': 'This month', 'Próximo mês': 'Next month', 'Mais tarde': 'Later', 'Sem data': 'No date',
   'Nenhuma tarefa neste filtro.': 'No tasks in this filter.', 'Loja de recompensas': 'Rewards shop',
-  'Menor → maior': 'Low → high', 'Maior → menor': 'High → low',
+  'Preço: menor → maior': 'Price: low to high', 'Preço: maior → menor': 'Price: high to low',
   'O que você quer?': 'What do you want?', 'Item desejado': 'Desired item', 'Valor em reais': 'Amount in reais',
   'Adicionar recompensa': 'Add reward', 'Preço de ': 'Price of ', 'Progresso de ': 'Progress toward ',
   'Pronto para resgatar': 'Ready to redeem', 'Faltam': 'Need', 'Resgatar': 'Redeem',
