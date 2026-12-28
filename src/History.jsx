@@ -1,9 +1,15 @@
-import { box, num, Duk } from './ui.jsx';
+import { box, num, Duk, danger } from './ui.jsx';
 
-export default function History({ history }) {
+export default function History({ history, onClear }) {
+  const clear = () => {
+    if (confirm('Apagar todo o histórico? O saldo não muda, e não dá para desfazer.')) onClear();
+  };
   return (
     <section className="space-y-4 min-w-0">
-      <h2 className="font-display text-xl font-bold">Histórico de duks</h2>
+      <div className="flex items-center justify-between gap-3">
+        <h2 className="font-display text-xl font-bold">Histórico de duks</h2>
+        {history.length > 0 && <button type="button" onClick={clear} className={danger + ' shrink-0'}>Apagar histórico</button>}
+      </div>
       <ul className="space-y-2">
         {history.map((h) => (
           <li key={h.id} className={box + ' flex items-center gap-3 px-4 py-3'}>

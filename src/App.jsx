@@ -301,7 +301,7 @@ function App({userId,onLogout,storageKey,initial}){
           {got.map(r=><div key={r.id} className="flex items-center gap-2"><Check size={14}/><span className="flex-1">{r.name}</span><span className="font-mono">-{num(toDuks(r.price))} <Duk className="w-3.5 h-3.5"/></span><Del name={r.name} onClick={()=>remove('rewards',r.id)}/></div>)}
         </div>}
       </section>
-      :view==='historico'?<History history={data.history}/>:<Settings data={data} setData={setData} prefs={prefs} setPref={setPref} account={{userId,storageKey,onLogout,unsaved,hasReminders:reminders!=='[]'}}/>}
+      :view==='historico'?<History history={data.history} onClear={()=>{play('del');setData(d=>({...d,history:[]}))}}/>:<Settings data={data} setData={setData} prefs={prefs} setPref={setPref} account={{userId,storageKey,onLogout,unsaved,hasReminders:reminders!=='[]'}}/>}
       </motion.div>
       </AnimatePresence>
     </main>
