@@ -133,7 +133,9 @@ You still decide whether and when to obtain the real-world reward.
 - Compact monthly/weekly calendar with daily agenda, progress, priority dots, task deadlines, recurring tasks, project and goal deadlines. On desktop it sits at the bottom of the left column and can be minimized or maximized. On mobile, open the expanded calendar from the header.
 - Projects have a name, description, color, deadline, editable goals and progress. Tasks can belong to a project and a goal; subtasks remain inside their parent task. Deleting a project or goal unlinks rather than deletes its tasks.
 - Project progress is calculated from completed goals and tasks; subtasks are displayed separately. A recurring task counts once it has a recorded completion.
-- Quick tasks: enter `Study tomorrow at 3pm !high`, `Review Friday at 9` or `Meeting 05/01 18:30` (day/month). A preview shows title, date, time and priority. Parsing is rule-based, not AI; unrecognized text remains in the title.
+- Quick tasks: click the lightning bolt inside the main task input to switch to quick mode; enter `Study tomorrow at 3pm !high`, `Review Friday at 9` or `Meeting 05/01 18:30` (day/month). A preview shows title, date, time and priority. Parsing is rule-based, not AI; unrecognized text remains in the title. Click the bolt again to return to normal mode.
+- Stopwatch under the calendar: start, pause, resume and reset elapsed time. A timestamp keeps running time accurate after tab switches and reloads; the stopwatch is stored per account on the current device, not synchronized.
+- A ten-step guided tour opens after the first sign-in on each device, with navigation, skip and replay from Settings → About.
 
 ### Gamification and consistency
 
@@ -220,7 +222,9 @@ toduks/
 │   ├── Task.jsx          Task cards, task editor and subtasks
 │   ├── Calendar.jsx      Calendar and agenda
 │   ├── Projects.jsx      Projects and goals
-│   ├── QuickTask.jsx     Quick task creation
+│   ├── QuickTask.jsx     Quick task preview
+│   ├── Stopwatch.jsx     Elapsed-time stopwatch
+│   ├── Tour.jsx          First-run tour
 │   ├── Achievements.jsx  Achievements and medals
 │   ├── schedule.js       Dates and recurrence
 │   ├── productivity.js   Productivity rules

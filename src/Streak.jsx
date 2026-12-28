@@ -46,11 +46,11 @@ export function Streak({ log, today }) {
     const date=toDate(days[i*7]);
     if(i===0||date.getMonth()!==toDate(days[(i-1)*7]).getMonth())months.push({column:i+1,label:date.toLocaleDateString(locale(),{month:'short'}).replace('.','')});
   }
-  return <section className="bg-card border border-line rounded-xl p-3.5 space-y-3 min-w-0" aria-label={tr('Sequência de produtividade')}>
+  return <section className="bg-card border border-line rounded-xl p-3 space-y-2.5 min-w-0" aria-label={tr('Sequência de produtividade')}>
     <div className="flex items-center justify-between gap-2"><h2 className="flex items-center gap-1.5 font-display text-sm font-bold"><Flame size={16} className="text-amb"/>{tr('Sequência')}</h2><span className="text-[10px] text-mute">{tr('Últimos 6 meses')}</span></div>
     <div className="grid grid-cols-2 gap-2">
-      <div className="rounded-lg bg-bg border border-line px-2.5 py-2"><div className="font-display text-xl font-bold leading-tight text-amb">{current}<span className="text-[11px] font-medium text-mute ml-1">{current===1?tr('dia'):tr('dias')}</span></div><p className="text-[11px] text-mute">{tr('Sequência atual')}</p></div>
-      <div className="rounded-lg bg-bg border border-line px-2.5 py-2"><div className="font-display text-xl font-bold leading-tight flex items-center gap-1.5">{best}<Trophy size={13} className="text-mute"/></div><p className="text-[11px] text-mute">{tr('Recorde:').replace(':','')}</p></div>
+      <div className="rounded-lg bg-bg border border-line px-2.5 py-1.5"><div className="font-display text-xl font-bold leading-tight text-amb">{current}<span className="text-[11px] font-medium text-mute ml-1">{current===1?tr('dia'):tr('dias')}</span></div><p className="text-[11px] text-mute">{tr('Sequência atual')}</p></div>
+      <div className="rounded-lg bg-bg border border-line px-2.5 py-1.5"><div className="font-display text-xl font-bold leading-tight flex items-center gap-1.5">{best}<Trophy size={13} className="text-mute"/></div><p className="text-[11px] text-mute">{tr('Recorde:').replace(':','')}</p></div>
     </div>
     <div className="space-y-1 min-w-0">
       <div className="grid gap-[2px] text-[9px] text-mute" style={{gridTemplateColumns:`repeat(${WEEKS}, minmax(0,1fr))`}}>{months.filter(m=>m.column<=WEEKS-1).map(m=><span key={m.column} className="capitalize whitespace-nowrap" style={{gridColumn:`${m.column} / span ${Math.min(3,WEEKS-m.column+1)}`}}>{m.label}</span>)}</div>

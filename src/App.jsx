@@ -2,7 +2,7 @@ import { validNewDate, completionDates, recurrenceStart } from './schedule.js';
 import { t as tr, setLanguage } from './i18n.js';
 import { useState, useEffect, useRef } from 'react';
 import { flushSync } from 'react-dom';
-import { Tag, Repeat, Sun, Moon, Plus, Settings as Gear, CalendarDays, CircleCheck, FolderKanban, Trophy, Store, History as HistoryIcon } from 'lucide-react';
+import { Tag, Repeat, Sun, Moon, Plus, Settings as Gear, CalendarDays, CircleCheck, FolderKanban, Trophy, Store, Zap, History as HistoryIcon } from 'lucide-react';
 import { motion, AnimatePresence, MotionConfig, animate, useReducedMotion } from 'framer-motion';
 import confetti from 'canvas-confetti';
 import { useTaskNotifications } from './notifications.js';
@@ -21,8 +21,10 @@ import Shop from './Shop.jsx';
 import { saveReward, rewardCost } from './shopRules.js';
 import Projects, { ProjectPicker } from './Projects.jsx';
 import QuickTask from './QuickTask.jsx';
+import Stopwatch from './Stopwatch.jsx';
+import Tour, { needsTour, markTourSeen } from './Tour.jsx';
 import Achievements, { AchievementToast } from './Achievements.jsx';
-import { removeProject, removeGoal, projectLink, unlockAchievements } from './productivity.js';
+import { removeProject, removeGoal, projectLink, unlockAchievements, parseQuickTask } from './productivity.js';
 import { loadPrefs, savePrefs, applyAppearance, isDark } from './prefs.js';
 
 const DEFAULT_REMINDER={reminderMode:'none',reminderOffset:30,reminderUnit:'minutes',remind:'',remindTime:''};
@@ -132,6 +134,9 @@ function App({userId,onLogout,storageKey,initial}){
     return ()=>media.removeEventListener('change',follow);
   },[prefs]);
   const [title,setTitle]=useState('');
+  const [quickMode,setQuickMode]=useState(false);
+  const [tourOpen,setTourOpen]=useState(()=>needsTour(userId));
+  const closeTour=()=>{markTourSeen(userId);setTourOpen(false);};
   const [filter,setFilter]=useState('Todas');
   const {balance,tasks,rewards,log}=data;
   const projects=data.projects||[];
@@ -157,7 +162,7 @@ function App({userId,onLogout,storageKey,initial}){
   useEffect(()=>{if(!newBadges.length)return;const timer=setTimeout(()=>setNewBadges([]),6500);return ()=>clearTimeout(timer);},[newBadges]);
   const beginTask=(projectId='',goalId='',date='')=>{
     if(!validNewDate(date,today))return;
-    setDraftProject({projectId,goalId});setRepeat([]);setDeadline(date);setDeadlineTime('');setFilter('Todas');setEditing(null);
+    setQuickMode(false);setDraftProject({projectId,goalId});setRepeat([]);setDeadline(date);setDeadlineTime('');setFilter('Todas');setEditing(null);
     focusDraft.current=true;setView('tarefas');
     if(titleRef.current){titleRef.current.focus();titleRef.current.scrollIntoView({block:'nearest'});focusDraft.current=false;}
   };
@@ -178,22 +183,24 @@ function App({userId,onLogout,storageKey,initial}){
   const [dropTarget,setDropTarget]=useState(null);
   const selected=(picked??detect(title,cats)).filter(k=>cats[k]);
   const validDraft=validNewDate(deadline,today)&&(reminder.reminderMode!=='custom'||validNewDate(reminder.remind,today));
+  const parsedQuick=parseQuickTask(title,today);
+  if(!parsedQuick.deadline&&deadline)parsedQuick.deadline=deadline;
+  if(!validNewDate(parsedQuick.deadline,today))parsedQuick.invalid=true;
+  const clearDraft=()=>{
+    setTitle('');setDraftProject({projectId:'',goalId:''});setPicked(null);setRepeat([]);setPriority(prefs.priority);
+    setDeadline('');setDeadlineTime('');setReminder(DEFAULT_REMINDER);
+  };
   const addTask=()=>{
     if(!title.trim()||!selected.length||!validDraft)return;
     setData(d=>({...d,tasks:[{id:uid(),createdOn:today,repeatStart:repeat.length?deadline||today:'',doneDates:[],title:title.trim(),cats:selected,repeat,done:false,priority,deadline:repeat.length?'':deadline,deadlineTime:repeat.length||deadline?deadlineTime:'',...reminder,...projectLink(draftProject,d.projects||[]),desc:'',subs:[]},...d.tasks]}));
-    setTitle('');
-    setDraftProject({projectId:'',goalId:''});
-    setPicked(null);
-    setRepeat([]);
-    setPriority(prefs.priority);
-    setDeadline('');setDeadlineTime('');setReminder(DEFAULT_REMINDER);
+    clearDraft();
     play('add');
   };
   const addQuick=parsed=>{
-    if(parsed.invalid||!validNewDate(parsed.deadline||deadline,today))return;
+    if(!parsed.title||parsed.invalid||!validNewDate(parsed.deadline||deadline,today))return;
     const ids=detect(parsed.title,cats);
     setData(d=>({...d,tasks:[{id:uid(),createdOn:today,repeatStart:'',doneDates:[],title:parsed.title,cats:ids.length?ids:['pessoal'],repeat:[],done:false,priority:parsed.priority??prefs.priority,deadline:parsed.deadline||deadline,deadlineTime:parsed.deadlineTime,...DEFAULT_REMINDER,...projectLink(draftProject,d.projects||[]),desc:'',subs:[]},...d.tasks]}));
-    setFilter('Todas');play('add');
+    clearDraft();setFilter('Todas');play('add');
   };
   const saveProject=p=>setData(d=>({...d,projects:(d.projects||[]).some(x=>x.id===p.id)?d.projects.map(x=>x.id===p.id?{...p,goals:x.goals}:x):[...(d.projects||[]),p]}));
   const saveGoal=(id,g)=>setData(d=>({...d,projects:d.projects.map(p=>p.id!==id?p:{...p,goals:p.goals.some(x=>x.id===g.id)?p.goals.map(x=>x.id===g.id?g:x):[...p.goals,g]})}));
@@ -328,12 +335,13 @@ function App({userId,onLogout,storageKey,initial}){
       {view==='tarefas'?
       <section className="space-y-4 min-w-0">
         <div className="flex items-center justify-between gap-2"><h2 className="font-display text-2xl tracking-tight font-bold">{tr("Tarefas")}</h2><span className="rounded-lg border border-line bg-card text-xs font-medium px-2.5 py-1.5 text-mute">{tasks.filter(t=>isDue(t,today)&&!isDone(t,today)).length} {tr("pendentes")}</span></div>
-        <QuickTask today={today} priority={prefs.priority} defaultDate={deadline} projectName={projects.find(p=>p.id===draftProject.projectId)?.title} onAdd={addQuick}/>
-        <form onSubmit={e=>{e.preventDefault();addTask()}} className={box+' flex gap-2 p-1.5 pl-4 focus-within:!border-amb'}>
-          <input ref={node=>{titleRef.current=node;if(node&&focusDraft.current){node.focus();node.scrollIntoView({block:'nearest'});focusDraft.current=false;}}} className={input+' flex-1'} value={title} onChange={e=>{setTitle(e.target.value);if(!e.target.value)setPicked(null)}} placeholder={tr("O que precisa ser feito?")} aria-label={tr("Nova tarefa")}/>
-          <button disabled={!selected.length||!title.trim()||!validDraft} aria-label={tr("Adicionar tarefa")} className={primary+' p-2'}><Plus size={20}/></button>
+        <form onSubmit={e=>{e.preventDefault();quickMode?addQuick(parsedQuick):addTask()}} className={box+' flex gap-2 p-1.5 pl-4 focus-within:!border-amb'}>
+          <input ref={node=>{titleRef.current=node;if(node&&focusDraft.current){node.focus();node.scrollIntoView({block:'nearest'});focusDraft.current=false;}}} className={input+' flex-1'} value={title} onChange={e=>{setTitle(e.target.value);if(!e.target.value)setPicked(null)}} maxLength={400} placeholder={tr(quickMode?'Estudar amanhã às 15h !alta':'O que precisa ser feito?')} aria-label={tr('Nova tarefa')}/>
+          <button type="button" aria-pressed={quickMode} aria-label={tr('Modo rápido')} title={tr(quickMode?'Voltar ao modo normal':'Modo rápido')} onClick={()=>{setQuickMode(v=>!v);titleRef.current?.focus();}} className={'p-2 shrink-0 rounded-lg grid place-items-center '+(quickMode?'bg-amb/15 text-amb':'text-mute hover:text-amb hover:bg-line')}><Zap size={19}/></button>
+          <button type="submit" disabled={quickMode?!parsedQuick.title||parsedQuick.invalid:!selected.length||!title.trim()||!validDraft} aria-label={tr(quickMode?'Criar tarefa rápida':'Adicionar tarefa')} className={primary+' p-2 shrink-0'}><Plus size={20}/></button>
         </form>
-        {(title.trim()||deadline||draftProject.projectId)&&<div className={box+' p-4 space-y-5'}>
+        {quickMode&&<QuickTask raw={title} parsed={parsedQuick} priority={prefs.priority} projectName={projects.find(p=>p.id===draftProject.projectId)?.title}/>}
+        {!quickMode&&(title.trim()||deadline||draftProject.projectId)&&<div className={box+' p-4 space-y-5'}>
           <Planning priority={priority} deadline={deadline} deadlineTime={deadlineTime} reminder={{...reminder,deadline,deadlineTime,repeat}} notifications={notifications} showDeadline={!repeat.length} repeatStart={deadline||today} onRepeatStart={v=>setDeadline(v||today)}
             onPriority={setPriority} onDeadline={v=>{setDeadline(v);if(!v)setDeadlineTime('')}} onDeadlineTime={setDeadlineTime}
             onReminder={p=>setReminder(r=>({...r,...p}))}/>
@@ -345,7 +353,7 @@ function App({userId,onLogout,storageKey,initial}){
             <button type="button" onClick={addTask} disabled={!selected.length||!title.trim()||!validDraft} className={primary+' px-4 py-2 text-sm shrink-0'}>{tr("Adicionar")}</button>
           </div>
         </div>}
-        {!validDraft&&<p role="alert" className="text-xs text-red-500">{tr('Selecione uma data igual ou posterior a hoje.')}</p>}
+        {!quickMode&&!validDraft&&<p role="alert" className="text-xs text-red-500">{tr('Selecione uma data igual ou posterior a hoje.')}</p>}
         {tasks.some(t=>reminderConfigured(t)&&(!t.done||t.repeat?.length>0))&&<ReminderNotice notifications={notifications}/>}
         {bonus&&<p className="text-sm text-amb">{tr("Bônus de sequência ativo: +10% duks")}</p>}
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -374,7 +382,7 @@ function App({userId,onLogout,storageKey,initial}){
         onAddTask={(p,g)=>beginTask(p,g)} renderTasks={renderProjectTasks}/>
       :view==='conquistas'?<Achievements data={data} today={today}/>
       :view==='loja'?<Shop rewards={rewards} balance={balance} history={data.history} onSave={upsertReward} onRedeem={redeem} onRemove={id=>remove('rewards',id)}/>
-      :view==='historico'?<History history={data.history} onClear={()=>{play('del');setData(d=>({...d,history:[]}))}}/>:<Settings data={data} setData={setData} prefs={prefs} setPref={setPref} account={{userId,storageKey,onLogout,unsaved}}/>}
+      :view==='historico'?<History history={data.history} onClear={()=>{play('del');setData(d=>({...d,history:[]}))}}/>:<Settings data={data} setData={setData} prefs={prefs} setPref={setPref} account={{userId,storageKey,onLogout,unsaved}} onTour={()=>{go('tarefas');setTourOpen(true);}}/>}
       </motion.div>
       </AnimatePresence>
     </main>
@@ -382,10 +390,12 @@ function App({userId,onLogout,storageKey,initial}){
     <aside id="mobile-calendar" className={shopView?'contents':'mt-2 pb-4 lg:mt-0 lg:pb-2 lg:sticky lg:top-20 lg:self-start lg:order-1 lg:max-h-[calc(100dvh-92px)] lg:overflow-y-auto space-y-3 sidebar-scroll'}>
       {!shopView&&prefs.streak&&<Streak log={log} today={today}/>}
       <Calendar showCompact={!shopView} tasks={tasks} projects={projects} today={today} openRequest={calendarRequest} onToggle={toggle} onProject={id=>{setActiveProject(id);setEditing(null);setView('projetos')}} onOpen={openTask} onAdd={date=>beginTask('','',date)}/>
+      <Stopwatch key={userId} userId={userId} visible={!shopView}/>
       {!shopView&&<Install className="text-center"/>}
     </aside>
     {shopView&&<Install className="mt-5 text-center"/>}
     </div>
-    <AchievementToast ids={newBadges} onClose={()=>setNewBadges([])} onOpen={()=>{setNewBadges([]);setEditing(null);setView('conquistas')}}/>
+    {tourOpen&&<Tour onClose={closeTour} onNavigate={go}/>}
+    <AchievementToast ids={tourOpen?[]:newBadges} onClose={()=>setNewBadges([])} onOpen={()=>{setNewBadges([]);setEditing(null);setView('conquistas')}}/>
   </div></MotionConfig>;
 }

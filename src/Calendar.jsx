@@ -45,7 +45,7 @@ export default function Calendar({tasks,projects=[],today,onOpen,onAdd,onProject
       {days.map(d=>{
         const entries=[...calendarTasks(tasks,d),...milestones(d)],on=d===selected,dim=d.slice(0,7)!==month.slice(0,7),past=d<today;
         return <button type="button" key={d} aria-pressed={on} aria-current={d===today?'date':undefined} aria-label={fmt(d,{dateStyle:'full'})+' · '+entries.length+' '+tr('Compromissos')} title={fmt(d,{dateStyle:'full'})} onClick={()=>select(d)}
-          className={'relative flex flex-col items-center justify-center rounded-lg font-semibold tabular-nums gap-0.5 transition-colors '+(large?'h-12 sm:h-14 text-sm':'h-8 text-[12px]')+' '+(on?'bg-amb text-[#111113]':d===today?'ring-1 ring-inset ring-amb text-amb':dim||past?'text-mute hover:bg-line':'text-fg hover:bg-line')}>
+          className={'relative flex flex-col items-center justify-center rounded-lg font-semibold tabular-nums gap-0.5 transition-colors '+(large?'h-12 sm:h-14 text-sm':'h-8 lg:h-7 text-[12px]')+' '+(on?'bg-amb text-[#111113]':d===today?'ring-1 ring-inset ring-amb text-amb':dim||past?'text-mute hover:bg-line':'text-fg hover:bg-line')}>
           {toDate(d).getDate()}<span className="flex h-1 gap-0.5">{entries.slice(0,3).map((t,i)=><span key={i} className={'w-1 h-1 rounded-full '+(on?'bg-[#111113]':t.kind?'bg-violet-500':t.priority===2?'bg-red-500':t.priority===0?'bg-mute':'bg-amb')}/>)}</span>
         </button>
       })}
@@ -70,7 +70,7 @@ export default function Calendar({tasks,projects=[],today,onOpen,onAdd,onProject
     {large?list(true):<><button type="button" aria-expanded={agendaOpen} aria-controls={id} onClick={()=>setAgendaOpen(v=>!v)} className="w-full flex items-center justify-between text-[11px] text-mute hover:text-fg pt-1"><span>{tr('Agenda do dia')}</span><ChevronDown size={14} className={'transition-transform '+(agendaOpen?'rotate-180':'')}/></button>{agendaOpen&&<div id={id}>{list(false)}</div>}</>}
   </div>;
   return <>
-    {showCompact&&<section className={box+' p-3.5 space-y-2.5'} aria-label={tr('Calendário')}>
+    {showCompact&&<section className={box+' p-3 space-y-2'} aria-label={tr('Calendário')}>
       <div className="flex items-center justify-between gap-1">
         <h2 className="font-display text-sm font-bold min-w-0">{tr('Calendário')}</h2>
         <div className="flex items-center gap-0.5">

@@ -158,7 +158,7 @@ function DataSection({ data, setData }) {
   );
 }
 
-export default function Settings({ data, setData, prefs, setPref, account }) {
+export default function Settings({ data, setData, prefs, setPref, account, onTour }) {
   const [section, setSection] = useState('perfil');
   return (
     <section className="space-y-4 min-w-0">
@@ -180,6 +180,7 @@ export default function Settings({ data, setData, prefs, setPref, account }) {
           {section === 'dados' && <DataSection data={data} setData={setData} />}
           {section === 'sobre' && <Panel title="Toduks" description={tr("To-Do gamificado: concluir tarefas rende duks, que viram recompensas.")}>
             <p className="text-sm">{tr("R$ 1,00 = 1.000")} <Duk />{tr(". A partir do 7º dia seguido, cada tarefa vale 10% a mais.")}</p>
+            <div><button type="button" onClick={onTour} className={secondary}>{tr("Rever tour")}</button></div>
             <a href="https://github.com/carlosfdsn/toduks" target="_blank" rel="noreferrer" className="text-sm text-amb underline underline-offset-4">{tr("Código no GitHub")}</a>
           </Panel>}
         </div>

@@ -133,7 +133,9 @@ Você continua decidindo se e quando adquirir a recompensa no mundo real.
 - Calendário compacto mensal/semanal com agenda e progresso diário, pontos de prioridade, prazos de tarefas, recorrências, projetos e objetivos. No desktop, fica na parte inferior da coluna esquerda; pode ser minimizado ou ampliado. No celular, abra a visão ampliada pelo cabeçalho.
 - Projetos com nome, descrição, cor, prazo, objetivos editáveis e progresso. Tarefas podem pertencer a um projeto e a um objetivo; as subtarefas continuam dentro da tarefa. Excluir um projeto ou objetivo desvincula, mas não apaga, as tarefas.
 - Progresso do projeto calculado pelos objetivos e tarefas concluídos; subtarefas são exibidas separadamente. Uma tarefa recorrente conta quando possui uma conclusão registrada.
-- Tarefas rápidas: escreva `Estudar amanhã às 15h !alta`, `Revisar sexta às 9` ou `Reunião 05/01 18:30`. A prévia mostra título, data, horário e prioridade. A interpretação é por regras locais, sem IA; texto não reconhecido permanece no título.
+- Tarefas rápidas: clique no raio dentro do campo principal para ativar o modo rápido; escreva `Estudar amanhã às 15h !alta`, `Revisar sexta às 9` ou `Reunião 05/01 18:30`. A prévia mostra título, data, horário e prioridade. A interpretação é por regras locais, sem IA; texto não reconhecido permanece no título. Clique novamente no raio para voltar ao modo normal.
+- Cronômetro abaixo do calendário: inicie, pause, retome ou zere o tempo decorrido. A contagem continua ao trocar de aba e recarregar; é salva por conta neste dispositivo, sem sincronização.
+- Tour guiado de dez etapas no primeiro acesso por dispositivo, com opção de pular e rever em Configurações → Sobre.
 
 ### Gamificação e consistência
 
@@ -220,7 +222,9 @@ toduks/
 │   ├── Task.jsx          Cartões, editor de tarefas e subtarefas
 │   ├── Calendar.jsx      Calendário e agenda
 │   ├── Projects.jsx      Projetos e objetivos
-│   ├── QuickTask.jsx     Criação rápida de tarefas
+│   ├── QuickTask.jsx     Prévia de tarefas rápidas
+│   ├── Stopwatch.jsx     Cronômetro
+│   ├── Tour.jsx          Tour de primeiro acesso
 │   ├── Achievements.jsx  Conquistas e medalhas
 │   ├── schedule.js       Datas e recorrências
 │   ├── productivity.js   Regras de produtividade
