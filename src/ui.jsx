@@ -11,6 +11,7 @@ export const num = (n) => n.toLocaleString(locale());
 // Moeda do app. O alt faz o leitor de tela falar "duks" depois do valor.
 export const Duk = ({ className = 'w-4 h-4' }) => <img src="/duk.svg" alt="duks" title="duks" className={'inline-block shrink-0 align-[-0.15em] ' + className} />;
 export const brDate = (k) => new Date(k + 'T12:00').toLocaleDateString(locale());
+export const dateWithTime = (date, time) => brDate(date) + (time ? ' · ' + time : '');
 export const Del = ({ onClick, name }) => <button type="button" onClick={onClick} aria-label={tr("Remover ") + name} className="p-1.5 rounded-md text-mute hover:text-fg"><Trash2 size={16} /></button>;
 export const card = { layout: true, initial: { opacity: 0, y: -12, scale: .96 }, animate: { opacity: 1, y: 0, scale: 1 }, exit: { opacity: 0, x: 60, transition: { duration: .2 } }, transition: { type: 'spring', stiffness: 400, damping: 30 } };
 
@@ -44,14 +45,15 @@ export function Section({ icon: Icon, title, extra, children }) {
 
 const quick = 'px-2.5 py-1 rounded-full border border-line text-xs text-mute hover:text-fg hover:border-amb';
 
-function DateField({ icon, title, value, min, onChange }) {
+function DateField({ icon, title, value, min, onChange, time, onTime }) {
   const today = dayKey();
   const openPicker = (e) => { try { e.target.showPicker(); } catch {} };
   return (
     <Section icon={icon} title={title}>
       <input type="date" aria-label={title} min={min} value={value} onClick={openPicker} onChange={(e) => onChange(e.target.value)}
         className={'w-full h-11 bg-bg border rounded-xl px-3 text-sm cursor-pointer focus:border-amb ' + (value ? 'border-amb text-fg' : 'border-line text-mute')} />
-      <div className="flex gap-1.5">
+      {onTime && <TimeField title={title} value={time} onChange={onTime} disabled={!value} />}
+      <div className="flex gap-1.5 flex-wrap">
         <button type="button" onClick={() => onChange(today)} className={quick}>{tr("Hoje")}</button>
         <button type="button" onClick={() => onChange(shift(today, 1))} className={quick}>{tr("Amanhã")}</button>
         {value && <button type="button" onClick={() => onChange('')} aria-label={tr("Limpar: ") + title} className={quick + ' ml-auto flex items-center gap-1'}><X size={12} />{tr("Limpar")}</button>}
@@ -60,14 +62,22 @@ function DateField({ icon, title, value, min, onChange }) {
   );
 }
 
+function TimeField({ title, value, onChange, disabled = false }) {
+  return <div className="flex items-center gap-2">
+    <input type="time" step="60" value={value || ''} disabled={disabled} aria-label={tr("Horário") + ': ' + title}
+      onChange={(e) => onChange(e.target.value)} className="min-w-0 flex-1 w-full h-10 bg-bg border border-line rounded-xl px-3 text-sm disabled:opacity-40" />
+    {value && !disabled && <button type="button" onClick={() => onChange('')} aria-label={tr("Limpar horário") + ': ' + title} className={quick}><X size={14} /></button>}
+  </div>;
+}
+
 const DOTS = ['bg-mute', 'bg-amb', 'bg-red-500'];
 
 export function PriorityDot({ priority }) {
   const label = tr("Prioridade") + ': ' + tr(PRIORITIES[priority]);
-  return <span role="img" aria-label={label} title={label} className={'inline-block w-2.5 h-2.5 rounded-full shrink-0 ' + DOTS[priority]} />;
+  return <span role="img" aria-label={label} title={label} className={'inline-block w-1.5 h-1.5 rounded-full shrink-0 ' + DOTS[priority]} />;
 }
 
-export function Planning({ priority, deadline, remind, showDeadline, onPriority, onDeadline, onRemind }) {
+export function Planning({ priority, deadline, deadlineTime, remind, remindTime, showDeadline, onPriority, onDeadline, onDeadlineTime, onRemind, onRemindTime }) {
   return (
     <div className="space-y-4">
       <Section icon={Flag} title={tr("Prioridade")}>
@@ -81,8 +91,9 @@ export function Planning({ priority, deadline, remind, showDeadline, onPriority,
         </div>
       </Section>
       <div className="grid gap-4 sm:grid-cols-2">
-        {showDeadline && <DateField icon={CalendarDays} title={tr("Vencimento")} value={deadline} onChange={onDeadline} />}
-        {onRemind && <DateField icon={Bell} title={tr("Lembrete por e-mail")} value={remind} min={dayKey()} onChange={onRemind} />}
+        {showDeadline ? <DateField icon={CalendarDays} title={tr("Vencimento")} value={deadline} onChange={onDeadline} time={deadlineTime} onTime={onDeadlineTime} />
+          : onDeadlineTime && <Section icon={CalendarDays} title={tr("Horário da tarefa")}><TimeField title={tr("Horário da tarefa")} value={deadlineTime} onChange={onDeadlineTime} /></Section>}
+        {onRemind && <DateField icon={Bell} title={tr("Lembrete por e-mail")} value={remind} min={dayKey()} onChange={onRemind} time={remindTime} onTime={onRemindTime} />}
       </div>
     </div>
   );

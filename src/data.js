@@ -1,4 +1,13 @@
 export const dayKey = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+export const timeKey = (d = new Date()) => `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+export const validTime = (v) => typeof v === 'string' && /^(?:[01][0-9]|2[0-3]):[0-5][0-9]$/.test(v) ? v : '';
+export const deviceTimezone = () => Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+const validTimezone = (v) => {
+  if (typeof v !== 'string' || !v) return '';
+  try { new Intl.DateTimeFormat('en', { timeZone: v }); return v; } catch { return ''; }
+};
+export const isLate = (t, today, nowTime = '') => !t.repeat?.length && !t.done && !!t.deadline &&
+  (t.deadline < today || (t.deadline === today && !!validTime(t.deadlineTime) && !!nowTime && t.deadlineTime < nowTime));
 export const toDate = (key) => new Date(key + 'T12:00');
 export const shift = (key, n) => { const d = toDate(key); d.setDate(d.getDate() + n); return dayKey(d); };
 export const isDone = (t, today) => (t.repeat?.length ? t.doneOn === today : t.done);
@@ -14,7 +23,7 @@ export const DEFAULT_CATS = {
 export const PRIORITIES = ['Baixa', 'Média', 'Alta'];
 export const STREAK_DAYS = 7;
 export const BONUS = 1.1;
-export const EMPTY = { balance: 0, log: {}, tasks: [], rewards: [], cats: {}, history: [], taskOrder: {} };
+export const EMPTY = { balance: 0, log: {}, tasks: [], rewards: [], cats: {}, history: [], taskOrder: {}, taskSort: 'auto' };
 
 export const norm = (s) => s.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 export const allCats = (custom) => ({ ...DEFAULT_CATS, ...custom });
@@ -114,7 +123,10 @@ export function normalize(d) {
       subs: list(t.subs).filter((s) => str(s.id) && str(s.title)),
       priority: [0, 1, 2].includes(t.priority) ? t.priority : 1,
       deadline: date(t.deadline),
+      deadlineTime: date(t.deadline) || t.repeat?.length ? validTime(t.deadlineTime) : '',
       remind: date(t.remind),
+      remindTime: date(t.remind) ? validTime(t.remindTime) : '',
+      remindTimezone: validTimezone(t.remindTimezone),
       desc: str(t.desc),
       earned: Number.isFinite(t.earned) ? t.earned : null,
     };
@@ -124,6 +136,7 @@ export function normalize(d) {
     balance: d.balance,
     log: Object.fromEntries(Object.entries(isObj(d.log) ? d.log : {}).filter(([k, n]) => date(k) && Number.isFinite(n))),
     tasks,
+    taskSort: d.taskSort === 'manual' || (d.taskSort !== 'auto' && GROUPS.some((name) => Array.isArray(d.taskOrder?.[name]) && d.taskOrder[name].length)) ? 'manual' : 'auto',
     taskOrder: Object.fromEntries(GROUPS.flatMap((name) => {
       const ids = d.taskOrder?.[name];
       return Array.isArray(ids) ? [[name, [...new Set(ids.filter((id) => taskIds.has(id)))]]] : [];
@@ -144,10 +157,10 @@ const dateOf = (t, today) => {
 export const GROUPS = ['Atrasadas', 'Hoje', 'Esta semana', 'Próxima semana', 'Este mês', 'Próximo mês', 'Mais tarde', 'Sem data', 'Concluídas'];
 
 // a semana começa no domingo
-function groupOf(t, date, today) {
+function groupOf(t, date, today, nowTime) {
   if (t.done) return 'Concluídas';
   if (!date) return 'Sem data';
-  if (date < today) return 'Atrasadas';
+  if (date < today || isLate(t, today, nowTime)) return 'Atrasadas';
   if (date === today) return 'Hoje';
   const saturday = shift(today, 6 - toDate(today).getDay());
   if (date <= saturday) return 'Esta semana';
@@ -158,12 +171,14 @@ function groupOf(t, date, today) {
 }
 
 // Non-empty date groups, with manual order when available and date/priority as fallback.
-export function groupTasks(list, today, taskOrder = {}) {
+export function groupTasks(list, today, taskOrder = {}, nowTime = '') {
   const rows = list.map((t) => ({ t, date: dateOf(t, today) }))
-    .sort((a, b) => a.date.localeCompare(b.date) || b.t.priority - a.t.priority);
+    .sort((a, b) => (a.date || '9999-99-99').localeCompare(b.date || '9999-99-99') ||
+      (validTime(a.t.deadlineTime) || '24:00').localeCompare(validTime(b.t.deadlineTime) || '24:00') ||
+      b.t.priority - a.t.priority);
   return GROUPS.map((name) => {
     const rank = new Map((taskOrder[name] ?? []).map((id, index) => [id, index]));
-    const items = rows.filter((r) => groupOf(r.t, r.date, today) === name).map((r) => r.t);
+    const items = rows.filter((r) => groupOf(r.t, r.date, today, nowTime) === name).map((r) => r.t);
     items.sort((a, b) => (rank.get(a.id) ?? Infinity) - (rank.get(b.id) ?? Infinity));
     return [name, items];
   })
@@ -171,15 +186,16 @@ export function groupTasks(list, today, taskOrder = {}) {
 }
 
 // Reordering only changes the visual order in a date group, not task dates or rewards.
-export function reorderTask(d, group, sourceId, targetId, position, today) {
+export function reorderTask(d, group, sourceId, targetId, position, today, nowTime = '') {
   if (sourceId === targetId || !['before', 'after'].includes(position)) return d;
   const list = d.tasks.map((t) => ({ ...t, done: isDone(t, today) }));
-  const items = groupTasks(list, today, d.taskOrder).find(([name]) => name === group)?.[1];
+  const order = d.taskSort === 'auto' ? {} : d.taskOrder;
+  const items = groupTasks(list, today, order, nowTime).find(([name]) => name === group)?.[1];
   if (!items) return d;
   const ids = items.map((t) => t.id);
   if (!ids.includes(sourceId) || !ids.includes(targetId)) return d;
   const next = ids.filter((id) => id !== sourceId);
   next.splice(next.indexOf(targetId) + (position === 'after' ? 1 : 0), 0, sourceId);
   if (next.every((id, i) => id === ids[i])) return d;
-  return { ...d, taskOrder: { ...d.taskOrder, [group]: next } };
+  return { ...d, taskSort: 'manual', taskOrder: { ...order, [group]: next } };
 }

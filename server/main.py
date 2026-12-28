@@ -2,12 +2,13 @@
 import json, logging, os, smtplib, threading, time, urllib.error, urllib.request
 from contextlib import asynccontextmanager
 from datetime import date, datetime
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from email.message import EmailMessage
 from pathlib import Path
 
 from fastapi import Depends, FastAPI, Header, HTTPException
 from fastapi.middleware.trustedhost import TrustedHostMiddleware
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 DB = Path(os.getenv("DB_PATH") or Path(__file__).with_name("reminders.json"))
 LOCK = threading.Lock()
@@ -19,6 +20,18 @@ class Reminder(BaseModel):
     desc: str = Field(default="", max_length=2000)
     date: date
     repeat: list[int] = Field(default_factory=list, max_length=7)
+    time: str | None = Field(default=None, pattern=r"^(?:[01][0-9]|2[0-3]):[0-5][0-9]$")
+    timezone: str | None = Field(default=None, max_length=100)
+
+    @field_validator("timezone")
+    @classmethod
+    def check_timezone(cls, value):
+        if value is not None:
+            try:
+                ZoneInfo(value)
+            except (ZoneInfoNotFoundError, ValueError):
+                raise ValueError("Fuso horário inválido")
+        return value
 
 
 def load() -> dict:
@@ -40,27 +53,45 @@ def send_email(to: str, r: dict) -> None:
     msg["Subject"] = "Toduks: " + " ".join(r["title"].split())
     msg["From"] = os.environ["SMTP_USER"]
     msg["To"] = to
-    msg.set_content(f"Lembrete: {r['title']}\nData: {date.today() if r.get('repeat') else r['date']}\n\n{r['desc']}")
+    local = reminder_now(datetime.now().astimezone(), r)
+    day = local.date() if r.get("repeat") else r["date"]
+    clock = " " + r["time"] + (f" ({r['timezone']})" if r.get("timezone") else "") if r.get("time") else ""
+    msg.set_content(f"Lembrete: {r['title']}\nData: {day}{clock}\n\n{r['desc']}")
     with smtplib.SMTP_SSL(os.getenv("SMTP_HOST", "smtp.gmail.com"), 465, timeout=20) as smtp:
         smtp.login(os.environ["SMTP_USER"], os.environ["SMTP_PASSWORD"])
         smtp.send_message(msg)
 
 
+def reminder_now(now: datetime, r: dict) -> datetime:
+    # Legacy date-only reminders retain the configured server time zone.
+    if r.get("timezone"):
+        try:
+            return now.astimezone(ZoneInfo(r["timezone"]))
+        except (ZoneInfoNotFoundError, ValueError):
+            logging.warning("Fuso horário indisponível: %s", r["timezone"])
+    return now.astimezone()
+
+
 def pending(now: datetime) -> list:
     with LOCK:
         data = load()
-    today = now.date().isoformat()
-    hour_ok = now.hour >= int(os.getenv("SEND_HOUR", "8"))
     found = []
     for user_id, user in data["users"].items():
         for r in user["reminders"]:
+            local = reminder_now(now, r)
+            today = local.date().isoformat()
+            # An explicit hour and minute supersede SEND_HOUR; older data remains valid.
+            clock = r.get("time")
+            time_ok = local.strftime("%H:%M") >= clock if clock else local.hour >= int(os.getenv("SEND_HOUR", "8"))
             if r.get("repeat"):
                 day = today
-                due = r["date"] <= today and (now.weekday() + 1) % 7 in r["repeat"] and hour_ok
+                due = r["date"] <= today and (local.weekday() + 1) % 7 in r["repeat"] and time_ok
             else:
                 day = r["date"]
-                due = day < today or (day == today and hour_ok)
+                due = day < today or (day == today and time_ok)
             key = f"{user_id}|{r['id']}|{day}"
+            if clock:
+                key += f"|{clock}|{r.get('timezone') or ''}"
             if due and key not in data["sent"]:
                 found.append((key, user["email"], r))
     return found
@@ -81,7 +112,7 @@ def send_due(now: datetime) -> None:
 
 def worker() -> None:
     while True:
-        send_due(datetime.now())
+        send_due(datetime.now().astimezone())
         time.sleep(60)
 
 

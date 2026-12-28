@@ -7,9 +7,10 @@ import confetti from 'canvas-confetti';
 import { supabase } from './supabase.js';
 import { useInitialData, useCloudSave } from './cloud.js';
 import { Streak, RepeatPicker } from './Streak.jsx';
-import { dayKey, isDone, isDue, uid, allCats, detect, worth, boost, bonusActive, toggleTask, setTaskCats, groupTasks, changeSubtask, reorderTask, move } from './data.js';
+import { dayKey, timeKey, deviceTimezone, isDone, isDue, uid, allCats, detect, worth, boost, bonusActive, toggleTask, setTaskCats, groupTasks, changeSubtask, reorderTask, move } from './data.js';
 import { box, input, primary, num, Duk, card, Del, Chips, Planning, Section } from './ui.jsx';
 import Task from './Task.jsx';
+import { useTouchReorder } from './touchReorder.js';
 import History from './History.jsx';
 import Settings from './Settings.jsx';
 import Install from './Install.jsx';
@@ -140,9 +141,10 @@ function App({userId,onLogout,storageKey,initial}){
   const [sortOrder,setSortOrder]=useState('asc');
   const {balance,tasks,rewards,log}=data;
   const [repeat,setRepeat]=useState([]);
-  const [today,setToday]=useState(dayKey);
-  // vira o dia mesmo com o app aberto
-  useEffect(()=>{const i=setInterval(()=>setToday(dayKey()),30000);return ()=>clearInterval(i)},[]);
+  const [now,setNow]=useState(()=>new Date());
+  const today=dayKey(now), nowTime=timeKey(now);
+  // Atualiza vencimentos e virada do dia mesmo com o app aberto.
+  useEffect(()=>{const i=setInterval(()=>setNow(new Date()),10000);return ()=>clearInterval(i)},[]);
   const [view,setView]=useState('tarefas');
   const toggleTheme=e=>{play('toggle');setPref('theme',dark?'light':'dark',e)};
 
@@ -150,6 +152,9 @@ function App({userId,onLogout,storageKey,initial}){
   const [priority,setPriority]=useState(prefs.priority);
   useEffect(()=>setPriority(prefs.priority),[prefs.priority]);
   const [deadline,setDeadline]=useState('');
+  const [deadlineTime,setDeadlineTime]=useState('');
+  const [remind,setRemind]=useState('');
+  const [remindTime,setRemindTime]=useState('');
   const cats=allCats(data.cats);
   const bonus=bonusActive(log,today);
   const [editing,setEditing]=useState(null);
@@ -158,12 +163,12 @@ function App({userId,onLogout,storageKey,initial}){
   const selected=(picked??detect(title,cats)).filter(k=>cats[k]);
   const addTask=()=>{
     if(!title.trim()||!selected.length)return;
-    setData(d=>({...d,tasks:[{id:uid(),title:title.trim(),cats:selected,repeat,done:false,priority,deadline:repeat.length?'':deadline,remind:'',desc:'',subs:[]},...d.tasks]}));
+    setData(d=>({...d,tasks:[{id:uid(),title:title.trim(),cats:selected,repeat,done:false,priority,deadline:repeat.length?'':deadline,deadlineTime:repeat.length||deadline?deadlineTime:'',remind,remindTime:remind?remindTime:'',remindTimezone:remind?deviceTimezone():'',desc:'',subs:[]},...d.tasks]}));
     setTitle('');
     setPicked(null);
     setRepeat([]);
     setPriority(prefs.priority);
-    setDeadline('');
+    setDeadline('');setDeadlineTime('');setRemind('');setRemindTime('');
     play('add');
   };
   const toggle=(id,e)=>{
@@ -179,12 +184,17 @@ function App({userId,onLogout,storageKey,initial}){
     const t=d.tasks.find(x=>x.id===id);
     return setTaskCats(d,id,flip(t.cats,k),today);
   })};
-  const changeRepeat=(id,value)=>setData(d=>({...d,tasks:d.tasks.map(x=>x.id===id?{...x,done:isDone(x,today),repeat:value}:x)}));
+  const changeRepeat=(id,value)=>setData(d=>({...d,tasks:d.tasks.map(x=>x.id===id?{...x,done:isDone(x,today),repeat:value,deadlineTime:value.length||x.deadline?x.deadlineTime:''}:x)}));
   const patchTask=(id,p)=>setData(d=>({...d,tasks:d.tasks.map(x=>x.id===id?{...x,...p}:x)}));
 
   const subAction=(id,action)=>setData(d=>changeSubtask(d,id,action,today));
-  const moveTask=(group,source,target,position)=>setData(d=>reorderTask(d,group,source,target,position,today));
+  const moveTask=(group,source,target,position)=>setData(d=>reorderTask(d,group,source,target,position,today,nowTime));
   const clearDrag=()=>{setDragging(null);setDropTarget(null)};
+  useTouchReorder({
+    start:source=>{setDragging(source);setDropTarget(null)},
+    hover:target=>setDropTarget(prev=>prev?.id===target?.id&&prev?.position===target?.position?prev:target),
+    drop:moveTask, cancel:clearDrag,
+  });
   const dropPosition=e=>{
     const rect=e.currentTarget.getBoundingClientRect();
     return e.clientY<rect.top+rect.height/2?'before':'after';
@@ -193,7 +203,7 @@ function App({userId,onLogout,storageKey,initial}){
     const id=items[index].id;
     const valid=dragging?.group===group&&dragging.id!==id;
     return {
-      enabled:items.length>1,
+      enabled:items.length>1, group,
       active:dragging?.id===id,
       position:dropTarget?.id===id?dropTarget.position:null,
       canUp:index>0,canDown:index<items.length-1,
@@ -230,7 +240,7 @@ function App({userId,onLogout,storageKey,initial}){
   };
 
   const reminders=JSON.stringify(tasks.filter(t=>t.remind&&(t.repeat?.length||!t.done))
-    .map(t=>({id:t.id,title:t.title.slice(0,300),desc:t.desc??'',date:t.remind,repeat:t.repeat??[]})));
+    .map(t=>({id:t.id,title:t.title.slice(0,300),desc:t.desc??'',date:t.remind,time:t.remindTime||null,timezone:t.remindTime?(t.remindTimezone||deviceTimezone()):null,repeat:t.repeat??[]})));
   const [offline,setOffline]=useState(false);
   useEffect(()=>{
     const ctrl=new AbortController();
@@ -313,7 +323,9 @@ function App({userId,onLogout,storageKey,initial}){
           <button disabled={!selected.length||!title.trim()} aria-label={tr("Adicionar tarefa")} className={primary+' p-2'}><Plus size={20}/></button>
         </form>
         {title.trim()&&<div className={box+' p-4 space-y-5'}>
-          <Planning priority={priority} deadline={deadline} showDeadline={!repeat.length} onPriority={setPriority} onDeadline={setDeadline}/>
+          <Planning priority={priority} deadline={deadline} deadlineTime={deadlineTime} remind={remind} remindTime={remindTime} showDeadline={!repeat.length}
+            onPriority={setPriority} onDeadline={v=>{setDeadline(v);if(!v)setDeadlineTime('')}} onDeadlineTime={setDeadlineTime}
+            onRemind={v=>{setRemind(v);if(!v)setRemindTime('')}} onRemindTime={setRemindTime}/>
           <Section icon={Tag} title={tr("Categorias")}><Chips cats={cats} selected={selected} onToggle={k=>setPicked(flip(selected,k))}/></Section>
           <Section icon={Repeat} title={tr("Repetir")}><RepeatPicker value={repeat} onChange={setRepeat}/></Section>
           <div className="flex items-center justify-between gap-3 border-t border-line pt-4">
@@ -325,11 +337,17 @@ function App({userId,onLogout,storageKey,initial}){
         <div className="flex gap-1 text-sm">
           {['Todas','Pendentes','Concluídas'].map(f=><button key={f} onClick={()=>setFilter(f)} aria-pressed={filter===f} className={'px-3 py-1.5 rounded-lg '+(filter===f?'bg-line':'text-mute')}>{tr(f)}</button>)}
         </div>
+        <div role="group" aria-label={tr("Ordenação das tarefas")} className="flex items-center justify-end gap-1 text-xs">
+          <span className="text-mute mr-1">{tr("Ordenar")}</span>
+          {[['auto','Automática'],['manual','Manual']].map(([mode,label])=><button key={mode} type="button"
+            onClick={()=>setData(d=>({...d,taskSort:mode}))} aria-pressed={(data.taskSort||'auto')===mode}
+            className={'px-2.5 py-1.5 rounded-lg '+((data.taskSort||'auto')===mode?'bg-line font-semibold':'text-mute')}>{tr(label)}</button>)}
+        </div>
         <ul className="space-y-2">
           <AnimatePresence initial={false}>
-          {groupTasks(shown,today,data.taskOrder).flatMap(([group,items])=>[
+          {groupTasks(shown,today,data.taskSort==='manual'?data.taskOrder:{},nowTime).flatMap(([group,items])=>[
             <motion.li layout key={group} initial={{opacity:0}} animate={{opacity:1}} exit={{opacity:0}} className={'px-1 pt-2 text-xs font-semibold uppercase tracking-wide '+(group==='Atrasadas'?'text-amb':'text-mute')}>{tr(group)}</motion.li>,
-            ...items.map((t,index)=><Task key={t.id} t={t} cats={cats} today={today} offline={offline}
+            ...items.map((t,index)=><Task key={t.id} t={t} cats={cats} today={today} nowTime={nowTime} offline={offline}
             value={t.done?t.earned??worth(t.cats,cats):boost(worth(t.cats,cats),bonus)}
             open={editing===t.id} onOpen={()=>setEditing(t.id)} onClose={()=>setEditing(null)}
             onToggle={e=>toggle(t.id,e)} onRemove={()=>remove('tasks',t.id)}

@@ -9,8 +9,10 @@ To-Do gamificado: concluir tarefas rende duks, que viram recompensas escolhidas 
 ## Funcionalidades
 
 **Tarefas**
-- Vencimento, prioridade, descrição e subtarefas
-- Repetição por dia da semana e lembretes por e-mail
+- Vencimento com hora e minuto opcionais, prioridade, descrição e subtarefas
+- Repetição por dia da semana e lembretes por e-mail com hora e minuto opcionais
+- Ordenação automática por data e horário, ou manual arrastando (segure por 600 ms no celular)
+- Descrição completa diretamente no cartão da tarefa
 - Janela da tarefa com modos de leitura e edição
 - Categoria detectada por palavras-chave, além de categorias personalizadas
 
@@ -51,7 +53,7 @@ Crie um projeto em [supabase.com](https://supabase.com) e depois:
 | `.env.local` | `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY` | Botão Connect do projeto |
 | `server/.env` | `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY` | Os mesmos valores, sem `VITE_` |
 | `server/.env` | `SMTP_USER`, `SMTP_PASSWORD` | E-mail remetente e a senha de app |
-| `server/.env` | `SEND_HOUR` | Hora a partir da qual os lembretes saem (padrão 8) |
+| `server/.env` | `SEND_HOUR` | Hora padrão para lembretes sem horário específico (padrão 8) |
 
 ## Como rodar
 
@@ -80,7 +82,7 @@ Para parar: `docker compose --env-file .env.local down`. O fuso padrão é `Amer
 Abra http://localhost:4173. Para instalar no celular, o app precisa estar publicado com HTTPS.
 
 ## Lembretes por e-mail
-O lembrete vai para o e-mail da conta logada; `SMTP_USER` é só o remetente. Os e-mails só saem com o servidor ligado, e os lembretes únicos atrasados são enviados quando ele voltar.
+O lembrete vai para o e-mail da conta logada; `SMTP_USER` é só o remetente. Os e-mails só saem com o servidor ligado, e os lembretes únicos atrasados são enviados quando ele voltar. Lembretes com horário usam o fuso do aparelho no momento da configuração; os sem horário usam SEND_HOUR. O serviço verifica os lembretes a cada minuto, portanto a entrega pode ocorrer pouco depois do minuto escolhido. Atualize também o servidor FastAPI para ativar os horários.
 
 ## Estrutura do projeto
 

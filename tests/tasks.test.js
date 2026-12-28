@@ -64,3 +64,47 @@ test('old backups and malformed/obsolete order data are normalized safely', () =
   assert.deepEqual(next.taskOrder, { 'Sem data': ['b'] });
   assert.deepEqual(ids(next), ['b', 'a']);
 });
+
+test('automatic order sorts dates and times, using priority only for ties and leaving undated/untimed entries last', () => {
+  const d = data(
+    task('no-hour', 2, { deadline: today }),
+    task('late-hour', 2, { deadline: today, deadlineTime: '15:30' }),
+    task('early-hour', 0, { deadline: today, deadlineTime: '09:05' }),
+    task('midnight', 1, { deadline: today, deadlineTime: '00:00' }),
+    task('tie', 2, { deadline: today, deadlineTime: '09:05' }),
+    task('no-date', 2),
+  );
+  assert.deepEqual(ids(d, 'Hoje'), ['midnight', 'tie', 'early-hour', 'late-hour', 'no-hour']);
+  const groups = groupTasks(d.tasks, today, {}, '10:00');
+  assert.deepEqual(groups[0][1].map(t => t.id), ['midnight', 'tie', 'early-hour']);
+  assert.deepEqual(groups[1][1].map(t => t.id), ['late-hour', 'no-hour']);
+  const manual = reorderTask(d, 'Hoje', 'no-hour', 'midnight', 'before', today);
+  assert.equal(manual.taskSort, 'manual');
+  const auto = { ...manual, taskSort: 'auto' };
+  assert.deepEqual(groupTasks(auto.tasks, today, {})[0][1].map(t => t.id), ['midnight', 'tie', 'early-hour', 'late-hour', 'no-hour']);
+  const switched = reorderTask(auto, 'Hoje', 'late-hour', 'midnight', 'before', today);
+  assert.equal(switched.taskSort, 'manual');
+  assert.deepEqual(ids(switched, 'Hoje'), ['late-hour', 'midnight', 'tie', 'early-hour', 'no-hour']);
+});
+
+test('normalization preserves legitimate time and timezone fields, removes invalid hours and migrates legacy sorting', () => {
+  const d = normalize(data(
+    task('a', 1, { deadline: today, deadlineTime: '07:45', remind: today, remindTime: '09:05', remindTimezone: 'America/Recife' }),
+    task('b', 1, { deadline: today, deadlineTime: '24:00', remind: today, remindTime: '9:05', remindTimezone: 'Not/AZone' }),
+    task('c', 1, { deadlineTime: '08:00', remindTime: '09:00' }),
+    task('d', 1, { repeat: [1], deadlineTime: '10:15' }),
+  ));
+  assert.equal(d.tasks[0].deadlineTime, '07:45');
+  assert.equal(d.tasks[0].remindTime, '09:05');
+  assert.equal(d.tasks[0].remindTimezone, 'America/Recife');
+  assert.equal(d.tasks[1].deadlineTime, '');
+  assert.equal(d.tasks[1].remindTime, '');
+  assert.equal(d.tasks[1].remindTimezone, '');
+  assert.equal(d.tasks[2].deadlineTime, '');
+  assert.equal(d.tasks[2].remindTime, '');
+  assert.equal(d.tasks[3].deadlineTime, '10:15');
+  const legacy = data(task('a'), task('b'));
+  delete legacy.taskSort;
+  legacy.taskOrder = {'Sem data':['b','a']};
+  assert.equal(normalize(legacy).taskSort, 'manual');
+});

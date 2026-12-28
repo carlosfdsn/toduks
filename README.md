@@ -9,8 +9,10 @@ A gamified to-do app: finishing tasks earns duks, which you spend on rewards you
 ## Features
 
 **Tasks**
-- Due dates, priorities, descriptions and subtasks
-- Recurrence by weekday and e-mail reminders
+- Due dates with optional hour and minute, priorities, descriptions and subtasks
+- Recurrence by weekday and e-mail reminders with optional hour/minute
+- Automatic task ordering by date and time, or manual drag-and-drop (hold for 600 ms on touch screens)
+- Full task descriptions directly on task cards
 - Task window with read and edit modes
 - Automatic category detection from keywords, plus custom categories
 
@@ -51,7 +53,7 @@ Create a project at [supabase.com](https://supabase.com), then:
 | `.env.local` | `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY` | Project's Connect button |
 | `server/.env` | `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY` | Same values, without `VITE_` |
 | `server/.env` | `SMTP_USER`, `SMTP_PASSWORD` | Sender address and its app password |
-| `server/.env` | `SEND_HOUR` | Hour from which reminders are sent (default 8) |
+| `server/.env` | `SEND_HOUR` | Default hour for reminders without a specific time (default 8) |
 
 ## Run
 
@@ -80,7 +82,7 @@ Stop with `docker compose --env-file .env.local down`. The default time zone is 
 Open http://localhost:4173. Installing on a phone requires the app to be published over HTTPS.
 
 ## E-mail reminders
-Reminders go to the logged-in account's e-mail; `SMTP_USER` is only the sender. E-mails are sent only while the server is running, and overdue one-time reminders go out when it comes back.
+Reminders go to the logged-in account's e-mail; `SMTP_USER` is only the sender. E-mails are sent only while the server is running, and overdue one-time reminders go out when it comes back. Timed reminders use the time zone selected automatically from the device at scheduling time; date-only reminders use SEND_HOUR. The worker checks every minute, so delivery may occur shortly after the requested minute. Update the FastAPI server as well as the web app to enable timed reminders.
 
 ## Project structure
 
