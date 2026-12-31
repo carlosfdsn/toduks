@@ -397,7 +397,7 @@ function App({userId,onLogout,storageKey,initial}){
     </aside>
     {shopView&&<Install className="mt-5 text-center"/>}
     </div>
-    <footer className="max-w-[1320px] mx-auto px-3 sm:px-6 pb-6 text-center text-xs text-mute"><a href="/legal.html" className="underline underline-offset-4">Privacidade, cookies, termos e direitos autorais</a> · © 2026 carlosfdsn</footer>
+    <footer className="max-w-[1320px] mx-auto px-3 sm:px-6 pb-6 text-center text-xs text-mute"><a href="/legal.html" className="underline underline-offset-4">Privacy, cookies, terms and copyright</a> · © 2026 carlosfdsn</footer>
     {tourOpen&&<Tour onClose={closeTour} onNavigate={go}/>}
     <AchievementToast ids={tourOpen?[]:newBadges} onClose={()=>setNewBadges([])} onOpen={()=>{setNewBadges([]);setEditing(null);setView('conquistas')}}/>
   </div></MotionConfig>;
