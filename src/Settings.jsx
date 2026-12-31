@@ -182,6 +182,7 @@ export default function Settings({ data, setData, prefs, setPref, account, onTou
             <p className="text-sm">{tr("R$ 1,00 = 1.000")} <Duk />{tr(". A partir do 7º dia seguido, cada tarefa vale 10% a mais.")}</p>
             <div><button type="button" onClick={onTour} className={secondary}>{tr("Rever tour")}</button></div>
             <a href="https://github.com/carlosfdsn/toduks" target="_blank" rel="noreferrer" className="text-sm text-amb underline underline-offset-4">{tr("Código no GitHub")}</a>
+            <a href="/legal.html" className="text-sm text-amb underline underline-offset-4">Privacidade, cookies, termos e direitos autorais</a>
           </Panel>}
         </div>
       </div>
