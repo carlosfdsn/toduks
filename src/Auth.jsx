@@ -39,7 +39,7 @@ function Shell({ children }) {
           <img src="/logo.svg" alt="Toduks" className="h-14 mx-auto" />
           {children}
           <Install className="text-center" />
-          <p className="text-center text-xs text-mute"><a href="/legal.html" className="underline underline-offset-4">Privacidade, cookies, termos e direitos autorais</a></p>
+          <p className="text-center text-xs text-mute"><a href="/legal.html" className="underline underline-offset-4">Privacy, cookies, terms and copyright</a></p>
         </div>
       </main>
     </MotionConfig>
