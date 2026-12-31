@@ -6,6 +6,9 @@ import { reminderOccurrences, nativeReminderIds, REMINDER_DAYS, MAX_NATIVE_REMIN
 
 const CHANNEL = 'toduks-reminders';
 const GRACE = 15 * 60_000;
+const ENABLED_KEY = 'toduks:notifications-enabled';
+const remembered = () => { try { return localStorage.getItem(ENABLED_KEY) === 'yes'; } catch { return false; } };
+const remember = () => { try { localStorage.setItem(ENABLED_KEY, 'yes'); } catch {} };
 export const nativeNotifications = () => Capacitor.isNativePlatform();
 const supported = () => nativeNotifications() || (typeof Notification !== 'undefined' && window.isSecureContext);
 const permission = async () => {
@@ -103,6 +106,7 @@ export function useTaskNotifications(tasks, userId, language, openTask) {
   const [limited, setLimited] = useState(false);
   const [revision, setRevision] = useState(0);
   const open = useRef(openTask); open.current = openTask;
+  const restored = useRef(false);
   const signature = JSON.stringify(tasks.map(t => [t.id,t.title,t.desc,t.done,t.doneOn,t.doneDates,t.createdOn,t.repeatStart,t.repeat,t.deadline,t.deadlineTime,t.remind,t.remindTime,t.reminderMode,t.reminderOffset,t.reminderUnit]));
   useEffect(() => {
     let alive = true, busy = false;
@@ -110,8 +114,13 @@ export function useTaskNotifications(tasks, userId, language, openTask) {
       if (busy || !alive) return;
       busy = true;
       try {
-        const p = await permission();
+        let p = await permission();
+        if (nativeNotifications() && p === 'prompt' && remembered() && !restored.current) {
+          restored.current = true;
+          p = (await LocalNotifications.requestPermissions()).display;
+        }
         if (!alive) return;
+        if (p === 'granted') remember();
         setStatus(p);
         if (p !== 'granted') return;
         if (nativeNotifications()) {
@@ -164,6 +173,7 @@ export function useTaskNotifications(tasks, userId, language, openTask) {
     try {
       if (!supported()) { setStatus('unsupported'); return; }
       const p = nativeNotifications() ? (await LocalNotifications.requestPermissions()).display : await Notification.requestPermission();
+      if (p === 'granted') remember();
       setStatus(p); setRevision(v=>v+1);
     } catch { setFailed(true); }
   };
